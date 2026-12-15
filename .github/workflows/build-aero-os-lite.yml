@@ -57,7 +57,7 @@ jobs:
                 grub-pc-bin grub-efi-amd64-bin syslinux isolinux dosfstools mtools
               while read -r package; do
                 case "$package" in ""|\#*) continue ;; esac
-                if ! apt-cache show "$package" 2>/dev/null | grep -q "^Package:"; then
+                if ! apt-cache show "$package" > /tmp/aero-package-meta 2>/dev/null || ! grep -q "^Package:" /tmp/aero-package-meta; then
                   echo "Missing Debian Trixie package: $package" >&2
                   exit 1
                 fi
