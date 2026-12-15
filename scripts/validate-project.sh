@@ -12,6 +12,7 @@ required=(
   config/includes.chroot/usr/local/bin/aero-update
   config/includes.chroot/usr/local/bin/aero-recovery
   config/includes.chroot/usr/local/bin/aero-install
+  config/includes.chroot/usr/local/bin/aero-install-debian
   config/includes.chroot/usr/local/bin/aero-install-terminal
   config/includes.chroot/etc/lightdm/lightdm.conf.d/20-aero.conf
 )
@@ -19,6 +20,7 @@ for file in "${required[@]}"; do
   test -s "$file" || { echo "Required Aero component missing: $file" >&2; exit 1; }
 done
 
+ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-aero-os-lite.yml")'
 bash -n scripts/*.sh
 while IFS= read -r -d '' file; do
   sh -n "$file"
