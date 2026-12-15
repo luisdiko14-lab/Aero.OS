@@ -1,12 +1,9 @@
 #!/bin/sh
 set -eu
-if command -v debian-installer-launcher >/dev/null 2>&1; then
-  exec pkexec debian-installer-launcher
-fi
-if command -v calamares >/dev/null 2>&1; then
-  echo "The graphical installer is available as 'calamares'."
-  echo "For a text-mode Debian installer, reboot and choose the text installer entry in the boot menu."
-  exit 0
-fi
-echo "No installer launcher is available in this session. Reboot and use the installer entry on the ISO boot menu." >&2
-exit 1
+echo "Aero OS Lite text installer"
+echo "The Debian Installer is included in the ISO boot menu."
+echo "Restart the computer and choose the text-mode Install entry."
+echo
+echo "To install from the live desktop, launch the graphical installer:"
+echo "  pkexec calamares"
+if [ -t 0 ]; then printf "Press Enter to close..."; read answer || true; fi
