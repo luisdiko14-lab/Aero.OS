@@ -73,7 +73,9 @@ jobs:
           test -n "$ISO"
           install -D "$ISO" dist/Aero-OS-Lite-amd64.iso
           test -s dist/Aero-OS-Lite-amd64.iso
-          xorriso -indev dist/Aero-OS-Lite-amd64.iso -report_el_torito plain
+          xorriso -indev dist/Aero-OS-Lite-amd64.iso -report_el_torito plain | tee dist/boot-catalog.txt
+          grep -Eiq '0x00|BIOS' dist/boot-catalog.txt
+          grep -Eiq '0xef|EFI' dist/boot-catalog.txt
           xorriso -indev dist/Aero-OS-Lite-amd64.iso -find / -name vmlinuz -print
           sha256sum dist/Aero-OS-Lite-amd64.iso > dist/SHA256SUMS
           {
