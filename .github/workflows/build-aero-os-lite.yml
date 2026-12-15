@@ -37,7 +37,7 @@ jobs:
           test -s config/hooks/live/0100-build-aero.hook.chroot
           test -s config/includes.chroot/usr/src/aero-shell/main.cpp
           test -s src/aero-shell/main.cpp
-          bash -n scripts/*.sh
+          bash scripts/validate-project.sh
           grep -q 'Debian Trixie' README.md
           if grep -RniE 'ubuntu-(desktop|minimal)|ubuntu-base' config src; then
             echo "Ubuntu base references are not allowed."
@@ -57,7 +57,7 @@ jobs:
                 grub-pc-bin grub-efi-amd64-bin syslinux isolinux dosfstools mtools
               while read -r package; do
                 case "$package" in ""|\#*) continue ;; esac
-                if ! apt-cache show "$package" >/dev/null 2>&1; then
+                if ! apt-cache show "$package" 2>/dev/null | grep -q "^Package:"; then
                   echo "Missing Debian Trixie package: $package" >&2
                   exit 1
                 fi
