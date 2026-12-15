@@ -68,8 +68,8 @@ jobs:
               rm -f config/binary config/bootstrap config/chroot config/common config/source
               lb config \
                 --distribution trixie \
-                --architectures amd64 \
-                --binary-images iso-hybrid \
+                --architecture amd64 \
+                --binary-image iso-hybrid \
                 --bootloaders "grub-efi,syslinux" \
                 --debian-installer live \
                 --archive-areas "main contrib non-free non-free-firmware" \
