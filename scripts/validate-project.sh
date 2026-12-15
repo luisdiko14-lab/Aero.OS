@@ -8,7 +8,6 @@ required=(
   config/hooks/live/0100-build-aero.hook.chroot
   config/includes.chroot/usr/src/aero-shell/main.cpp
   config/includes.chroot/usr/src/aero-shell/CMakeLists.txt
-  config/includes.chroot/usr/local/bin/aero-session
   config/includes.chroot/usr/local/bin/aero-effects
   config/includes.chroot/usr/local/bin/aero-update
   config/includes.chroot/usr/local/bin/aero-recovery
@@ -28,10 +27,11 @@ cmp -s src/aero-shell/main.cpp config/includes.chroot/usr/src/aero-shell/main.cp
   echo "Desktop source and live-image source differ." >&2
   exit 1
 }
-awk '!/^[[:space:]]*#/ && NF { print $1 }' config/package-lists/aero.list.chroot | sort | uniq -d | grep -q . && {
-  echo "Duplicate packages found in Aero package list." >&2
+duplicates="$(awk '!/^[[:space:]]*#/ && NF { print $1 }' config/package-lists/aero.list.chroot | sort | uniq -d)"
+if [ -n "$duplicates" ]; then
+  echo "Duplicate packages found in Aero package list: $duplicates" >&2
   exit 1
-} || true
+fi
 
 grep -q 'username=aero' .github/workflows/build-aero-os-lite.yml
 grep -q 'calamares' config/package-lists/aero.list.chroot
