@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: aero-os-lite-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -55,6 +55,14 @@ jobs:
               apt-get update
               apt-get install -y live-build debootstrap squashfs-tools xorriso \
                 grub-pc-bin grub-efi-amd64-bin syslinux isolinux dosfstools mtools
+              while read -r package; do
+                case "$package" in ""|\#*) continue ;; esac
+                if ! apt-cache show "$package" >/dev/null 2>&1; then
+                  echo "Missing Debian Trixie package: $package" >&2
+                  exit 1
+                fi
+              done < <(grep -vE '^[[:space:]]*(#|$)' config/package-lists/aero.list.chroot)
+              rm -f config/binary config/bootstrap config/chroot config/common config/source
               lb config \
                 --distribution trixie \
                 --architectures amd64 \
@@ -64,6 +72,12 @@ jobs:
                 --archive-areas "main contrib non-free non-free-firmware" \
                 --apt-recommends true \
                 --apt-indices false \
+                --checksums sha256 \
+                --bootappend-live "boot=live components username=aero hostname=aero-os live-config.user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,powerdev,scanner,bluetooth,sudo" \
+                --debian-installer-gui true \
+                --firmware-binary true \
+                --firmware-chroot true \
+                --image-name "aero-os-lite" \
                 --memtest none \
                 --uefi-secure-boot disable \
                 --iso-application "Aero OS Lite" \
@@ -77,8 +91,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           set -euo pipefail
-          test -s binary.hybrid.iso -o -s binary.iso
-          ISO="$(find . -maxdepth 1 -type f -iname '*.iso' -print -quit)"
+          ISO="$(find . -maxdepth 3 -type f -iname '*.iso' -not -path './dist/*' -print -quit)"
           test -n "$ISO"
           install -D "$ISO" dist/Aero-OS-Lite-amd64.iso
           test -s dist/Aero-OS-Lite-amd64.iso
