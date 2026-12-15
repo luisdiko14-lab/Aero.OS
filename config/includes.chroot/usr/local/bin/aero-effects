@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+if pgrep -x picom >/dev/null 2>&1; then
+  pkill -x picom
+  echo "Aero glass effects disabled for performance."
+else
+  picom --backend glx --blur-method dual_kawase --blur-strength 5 --daemon || picom --backend xrender --daemon
+  echo "Aero glass effects enabled."
+fi
