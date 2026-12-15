@@ -11,6 +11,8 @@
 #include <QShowEvent>
 #include <QGuiApplication>
 #include <QStringList>
+#include <QDateTime>
+#include <QTimer>
 
 class AeroShell final : public QWidget {
     Q_OBJECT
@@ -43,6 +45,13 @@ public:
         addAppButton(layout, "Notes", "mousepad");
         addAppButton(layout, "Settings", "xfce4-settings-manager");
         layout->addWidget(new QLabel("Aero OS Lite"));
+        clockLabel = new QLabel;
+        clockLabel->setStyleSheet("color:#8bcfff;font-weight:600;padding:0 8px;");
+        layout->addWidget(clockLabel);
+        auto *clockTimer = new QTimer(this);
+        connect(clockTimer, &QTimer::timeout, this, [this] { clockLabel->setText(QDateTime::currentDateTime().toString("ddd  hh:mm")); });
+        clockTimer->start(1000);
+        clockLabel->setText(QDateTime::currentDateTime().toString("ddd  hh:mm"));
         buildStartMenu();
         buildFullLauncher();
         connect(start, &QPushButton::clicked, this, &AeroShell::toggleStartMenu);
@@ -54,6 +63,7 @@ protected:
 private:
     QFrame *launcher = nullptr;
     QFrame *startMenu = nullptr;
+    QLabel *clockLabel = nullptr;
     void addAppButton(QHBoxLayout *layout, const QString &label, const QString &command) {
         auto *button = new QPushButton(label);
         layout->addWidget(button);
@@ -79,8 +89,8 @@ private:
         auto *heading = new QLabel("A E R O   /   ALL APPLICATIONS");
         heading->setStyleSheet("font-size:26px;font-weight:700;color:#65c4ff;padding:12px;");
         grid->addWidget(heading, 0, 0, 1, 4);
-        const QStringList names{"Files","Web Browser","Terminal","Text Editor","Office","Media Player","Image Editor","System Monitor","Installer","Display Settings","Network Settings","Bluetooth","Visual Effects","Recovery"};
-        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","libreoffice","vlc","gimp","htop","calamares","xfce4-settings-manager","nm-connection-editor","blueman-manager","aero-effects","pkexec timeshift-gtk"};
+        const QStringList names{"Files","Web Browser","Terminal","Text Editor","Office","Media Player","Image Editor","System Monitor","Install Aero OS","Text Installer","Display Settings","Network Settings","Bluetooth","Visual Effects","Recovery","System Updates"};
+        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","libreoffice","vlc","gimp","htop","aero-install","qterminal -e aero-install-terminal","xfce4-settings-manager","nm-connection-editor","blueman-manager","aero-effects toggle","aero-recovery gui","aero-update"};
         for (int i=0;i<names.size();++i) addLauncherItem(grid,names[i],commands[i],i);
         auto *close = new QPushButton("Close launcher");
         grid->addWidget(close, 5, 3);
@@ -96,8 +106,8 @@ private:
         auto *title = new QLabel("✦  AERO OS LITE");
         title->setStyleSheet("font-size:20px;font-weight:700;color:#65c4ff;padding:8px;");
         box->addWidget(title);
-        const QStringList names{"Files","Browser","Terminal","Text Editor","Settings","Visual Effects","Recovery","Power options"};
-        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","xfce4-settings-manager","aero-effects","pkexec timeshift-gtk","xfce4-session-logout"};
+        const QStringList names{"Files","Browser","Terminal","Text Editor","Settings","Visual Effects","Recovery","System Updates","Install Aero OS","Text Installer","Power options"};
+        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","xfce4-settings-manager","aero-effects toggle","aero-recovery gui","aero-update","aero-install","qterminal -e aero-install-terminal","xfce4-session-logout"};
         for (int i=0;i<names.size();++i) {
             auto *button = new QPushButton(names[i]);
             box->addWidget(button);
@@ -106,7 +116,7 @@ private:
         auto *all = new QPushButton("View all applications  →");
         box->addWidget(all);
         connect(all,&QPushButton::clicked,this,[this] { startMenu->hide(); toggleLauncher(); });
-        startMenu->resize(360,500);
+        startMenu->resize(380,590);
         startMenu->hide();
     }
     void launch(const QString &command) { QProcess::startDetached("/bin/sh", {"-lc", command}); }
@@ -116,7 +126,7 @@ private:
         const QRect area = primary->availableGeometry();
         setGeometry(area.center().x()-350, area.bottom()-76, 700, 62);
         if (launcher) launcher->setGeometry(primary->geometry());
-        if (startMenu) startMenu->move(area.center().x()-350, area.bottom()-590);
+        if (startMenu) startMenu->move(area.center().x()-350, area.bottom()-670);
     }
     void toggleStartMenu() {
         if (!startMenu) return;
