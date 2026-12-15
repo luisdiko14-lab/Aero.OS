@@ -13,7 +13,7 @@ picom --backend glx --blur-method dual_kawase --blur-strength 5 --daemon >/dev/n
 openbox-session &
 exec /usr/local/bin/aero-shell
 EOF
-chmod 0755 /usr/local/bin/aero-session /usr/local/bin/aero-install-terminal
+chmod 0755 /usr/local/bin/aero-session /usr/local/bin/aero-install-terminal /usr/local/bin/aero-effects
 cat > /usr/share/xsessions/aero.desktop <<'EOF'
 [Desktop Entry]
 Name=Aero Desktop
