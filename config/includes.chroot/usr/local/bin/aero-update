@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+if [ "$(id -u)" -eq 0 ]; then apt-get update; exec apt-get full-upgrade; fi
+if command -v qterminal >/dev/null 2>&1; then
+  exec qterminal -e sh -lc 'sudo apt-get update && sudo apt-get full-upgrade; printf "\nUpdates finished. Press Enter to close."; read answer'
+fi
+exec x-terminal-emulator -e sh -lc 'sudo apt-get update && sudo apt-get full-upgrade; printf "\nUpdates finished. Press Enter to close."; read answer'
