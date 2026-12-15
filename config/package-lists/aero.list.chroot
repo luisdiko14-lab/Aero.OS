@@ -29,16 +29,17 @@ dosfstools
 cryptsetup
 rsync
 timeshift
+x11-xserver-utils
 
 # Graphics, login and custom Aero desktop
 xorg
 xserver-xorg-video-all
 xserver-xorg-input-all
 lightdm
+lightdm-gtk-greeter
 openbox
 xterm
 qt6-base-dev
-qt6-svg-dev
 cmake
 g++
 make
@@ -48,6 +49,7 @@ fonts-noto
 fonts-noto-color-emoji
 adwaita-icon-theme
 papirus-icon-theme
+xfce4-settings
 
 # Everyday applications
 firefox-esr
@@ -65,7 +67,11 @@ pavucontrol
 blueman
 evince
 htop
-neofetch
+
+# Graphical installer and Debian live installer support
+calamares
+calamares-settings-debian
+os-prober
 
 # Developer tools
 rustc
@@ -77,9 +83,3 @@ ninja-build
 gdb
 python3
 python3-pip
-
-# Firmware and installer support
-grub-pc
-grub-efi-amd64
-os-prober
-calamares
