@@ -21,15 +21,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install live-build and validation tools
+      - name: Install host validation tools
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            live-build debootstrap squashfs-tools xorriso \
-            grub-pc-bin grub-efi-amd64-bin dosfstools mtools \
-            qemu-system-x86 ovmf
-          live-build --version
+            xorriso qemu-system-x86 ovmf
+          docker --version
           qemu-system-x86_64 --version
 
       - name: Validate project inputs
@@ -49,26 +47,37 @@ jobs:
       - name: Configure Debian live image
         run: |
           set -euo pipefail
-          lb config \
-            --distribution trixie \
-            --architectures amd64 \
-            --binary-images iso-hybrid \
-            --bootloaders "grub-efi,syslinux" \
-            --debian-installer live \
-            --archive-areas "main contrib non-free non-free-firmware" \
-            --apt-recommends true \
-            --apt-indices false \
-            --memtest none \
-            --iso-application "Aero OS Lite" \
-            --iso-publisher "Aero OS Lite Project" \
-            --iso-volume "AERO_OS_LITE"
+          docker run --privileged --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            debian:trixie bash -euc '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y live-build debootstrap squashfs-tools xorriso \
+                grub-pc-bin grub-efi-amd64-bin syslinux isolinux dosfstools mtools
+              lb config \
+                --distribution trixie \
+                --architectures amd64 \
+                --binary-images iso-hybrid \
+                --bootloaders "grub-efi,syslinux" \
+                --debian-installer live \
+                --archive-areas "main contrib non-free non-free-firmware" \
+                --apt-recommends true \
+                --apt-indices false \
+                --memtest none \
+                --uefi-secure-boot disable \
+                --iso-application "Aero OS Lite" \
+                --iso-publisher "Aero OS Lite Project" \
+                --iso-volume "AERO_OS_LITE"
+              lb build
+            '
 
       - name: Build bootable ISO
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
           set -euo pipefail
-          sudo lb build 2>&1 | tee build.log
+          test -s binary.hybrid.iso -o -s binary.iso
           ISO="$(find . -maxdepth 1 -type f -iname '*.iso' -print -quit)"
           test -n "$ISO"
           install -D "$ISO" dist/Aero-OS-Lite-amd64.iso
