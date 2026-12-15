@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Aero Visual Effects
+Comment=Choose low, balanced, high or disabled desktop effects
+Exec=aero-effects-settings
+Icon=preferences-desktop-effects
+Terminal=false
+Type=Application
+Categories=Settings;DesktopSettings;
