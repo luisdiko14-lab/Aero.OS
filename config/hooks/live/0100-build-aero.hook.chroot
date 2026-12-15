@@ -32,6 +32,23 @@ d.polygon([(0,850),(700,540),(1200,1080),(0,1080)], fill=(12,48,88,75))
 d.line([(0,850),(700,540),(1200,1080)], fill=(55,165,255,90), width=3)
 im = im.filter(ImageFilter.GaussianBlur(0.4))
 im.save("/usr/share/backgrounds/aero/aero-wallpaper.png", optimize=True)
+
+# Generate Aero installer artwork from the same native wallpaper.
+from PIL import ImageFont
+import os, shutil
+brand = "/etc/calamares/branding/aero"
+if os.path.isdir(brand):
+    shutil.copyfile("/usr/share/backgrounds/aero/aero-wallpaper.png", os.path.join(brand, "welcome.png"))
+    shutil.copyfile("/usr/share/backgrounds/aero/aero-wallpaper.png", os.path.join(brand, "slide1.png"))
+    logo = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(logo)
+    draw.rounded_rectangle((18, 18, 494, 494), radius=112, fill=(7, 20, 40, 255), outline=(65, 174, 255, 255), width=12)
+    font_path = next((os.path.join(root, name) for root, _, names in os.walk("/usr/share/fonts") for name in names if name == "Inter-Bold.ttf"), None)
+    font = ImageFont.truetype(font_path, 96) if font_path else ImageFont.load_default()
+    text = "AERO"
+    bounds = draw.textbbox((0, 0), text, font=font)
+    draw.text(((512-(bounds[2]-bounds[0]))/2, (512-(bounds[3]-bounds[1]))/2-18), text, font=font, fill=(112, 205, 255, 255))
+    logo.save(os.path.join(brand, "debian-logo.png"))
 PY
 
 cat > /usr/local/bin/aero-session <<'EOF'
@@ -70,11 +87,19 @@ if [ -f /etc/calamares/settings.conf ] && [ -d /etc/calamares/branding/debian ];
   cp -a /etc/calamares/branding/debian /etc/calamares/branding/aero
   sed -i 's/^branding: debian$/branding: aero/' /etc/calamares/settings.conf
   if [ -f /etc/calamares/branding/aero/branding.desc ]; then
-    sed -i \
-      -e 's/^  productName:.*/  productName: Aero OS Lite/' \
-      -e 's/^  shortProductName:.*/  shortProductName: Aero/' \
-      -e 's/^  version:.*/  version: "1.0"/' \
-      -e 's/^  shortVersion:.*/  shortVersion: "1.0"/' \
+    sed -i -E \
+      -e 's/^componentName:.*/componentName: aero/' \
+      -e 's/^([[:space:]]*productName:[[:space:]]*).*/\1"Aero OS Lite"/' \
+      -e 's/^([[:space:]]*shortProductName:[[:space:]]*).*/\1"Aero"/' \
+      -e 's/^([[:space:]]*version:[[:space:]]*).*/\1"1.0"/' \
+      -e 's/^([[:space:]]*shortVersion:[[:space:]]*).*/\1"1.0"/' \
+      -e 's/^([[:space:]]*versionedName:[[:space:]]*).*/\1"Aero OS Lite 1.0"/' \
+      -e 's/^([[:space:]]*shortVersionedName:[[:space:]]*).*/\1"Aero 1.0"/' \
+      -e 's/^([[:space:]]*bootloaderEntryName:[[:space:]]*).*/\1"Aero OS Lite"/' \
+      -e 's/^([[:space:]]*SidebarBackground:[[:space:]]*).*/\1"#071426"/' \
+      -e 's/^([[:space:]]*SidebarText:[[:space:]]*).*/\1"#EAF6FF"/' \
+      -e 's/^([[:space:]]*SidebarTextCurrent:[[:space:]]*).*/\1"#65C4FF"/' \
+      -e 's/^([[:space:]]*SidebarBackgroundCurrent:[[:space:]]*).*/\1"#123A60"/' \
       /etc/calamares/branding/aero/branding.desc
   fi
 fi
