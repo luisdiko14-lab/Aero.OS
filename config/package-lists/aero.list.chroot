@@ -7,6 +7,7 @@ sudo
 dbus
 network-manager
 network-manager-gnome
+trayer
 network-manager-openvpn
 network-manager-openvpn-gnome
 nm-connection-editor
@@ -57,6 +58,11 @@ fonts-noto-color-emoji
 adwaita-icon-theme
 papirus-icon-theme
 xfce4-settings
+xfce4-power-manager
+xfce4-notifyd
+xfce4-clipman
+volumeicon-alsa
+brightnessctl
 
 # Everyday applications
 firefox-esr
