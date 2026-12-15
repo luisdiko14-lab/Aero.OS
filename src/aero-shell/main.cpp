@@ -90,7 +90,7 @@ private:
         heading->setStyleSheet("font-size:26px;font-weight:700;color:#65c4ff;padding:12px;");
         grid->addWidget(heading, 0, 0, 1, 4);
         const QStringList names{"Files","Web Browser","Terminal","Text Editor","Office","Media Player","Image Editor","System Monitor","Install Aero OS","Debian Installer","Text Installer","Display Settings","Network Settings","Bluetooth","Visual Effects","Recovery","System Updates"};
-        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","libreoffice","vlc","gimp","htop","aero-install","aero-install-debian","qterminal -e aero-install-terminal","xfce4-settings-manager","nm-connection-editor","blueman-manager","aero-effects toggle","aero-recovery gui","aero-update"};
+        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","libreoffice","vlc","gimp","htop","aero-install","aero-install-debian","qterminal -e aero-install-terminal","xfce4-settings-manager","nm-connection-editor","blueman-manager","aero-effects-settings","aero-recovery gui","aero-update"};
         for (int i=0;i<names.size();++i) addLauncherItem(grid,names[i],commands[i],i);
         auto *close = new QPushButton("Close launcher");
         grid->addWidget(close, 5, 3);
@@ -107,7 +107,7 @@ private:
         title->setStyleSheet("font-size:20px;font-weight:700;color:#65c4ff;padding:8px;");
         box->addWidget(title);
         const QStringList names{"Files","Browser","Terminal","Text Editor","Settings","Visual Effects","Recovery","System Updates","Install Aero OS","Debian Installer","Text Installer","Power options"};
-        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","xfce4-settings-manager","aero-effects toggle","aero-recovery gui","aero-update","aero-install","aero-install-debian","qterminal -e aero-install-terminal","xfce4-session-logout"};
+        const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","xfce4-settings-manager","aero-effects-settings","aero-recovery gui","aero-update","aero-install","aero-install-debian","qterminal -e aero-install-terminal","xfce4-session-logout"};
         for (int i=0;i<names.size();++i) {
             auto *button = new QPushButton(names[i]);
             box->addWidget(button);
