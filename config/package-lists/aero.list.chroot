@@ -38,6 +38,8 @@ xserver-xorg-input-all
 lightdm
 lightdm-gtk-greeter
 openbox
+picom
+xfce4-session
 xterm
 qt6-base-dev
 cmake
