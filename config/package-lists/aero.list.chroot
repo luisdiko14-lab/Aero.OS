@@ -61,6 +61,11 @@ xfce4-settings
 xfce4-power-manager
 xfce4-notifyd
 xfce4-clipman
+xfce4-power-manager
+xfce4-notifyd
+trayer
+volumeicon-alsa
+brightnessctl
 volumeicon-alsa
 brightnessctl
 
