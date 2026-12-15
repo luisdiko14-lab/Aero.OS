@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+SRC=/usr/src/aero-shell
+BUILD=/tmp/aero-shell-build
+install -d "$BUILD" /usr/local/bin /usr/share/xsessions
+cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD" --parallel "$(nproc)"
+install -m 0755 "$BUILD/aero-shell" /usr/local/bin/aero-shell
+cat > /usr/local/bin/aero-session <<'EOF'
+#!/bin/sh
+xsetroot -solid '#071426' || true
+openbox-session &
+exec /usr/local/bin/aero-shell
+EOF
+chmod 0755 /usr/local/bin/aero-session
+cat > /usr/share/xsessions/aero.desktop <<'EOF'
+[Desktop Entry]
+Name=Aero Desktop
+Comment=Original dark glass Aero desktop
+Exec=/usr/local/bin/aero-session
+Type=Application
+DesktopNames=Aero
+EOF
+# Keep the installed system lean after compiling the custom shell.
+apt-get purge -y cmake g++ build-essential make pkg-config qt6-base-dev qt6-svg-dev || true
+apt-get autoremove -y || true
+rm -rf "$BUILD" /var/lib/apt/lists/*
