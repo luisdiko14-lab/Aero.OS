@@ -39,6 +39,13 @@ cat > /usr/local/bin/aero-session <<'EOF'
 xsetroot -solid '#071426' || true
 feh --no-fehbg --bg-fill /usr/share/backgrounds/aero/aero-wallpaper.png >/dev/null 2>&1 || true
 aero-effects balanced >/tmp/aero-effects.log 2>&1 &
+nm-applet --indicator >/tmp/aero-network.log 2>&1 &
+blueman-applet >/tmp/aero-bluetooth.log 2>&1 &
+volumeicon >/tmp/aero-volume.log 2>&1 &
+xfce4-power-manager >/tmp/aero-power.log 2>&1 &
+xfce4-notifyd >/tmp/aero-notify.log 2>&1 &
+xfce4-clipman >/tmp/aero-clipboard.log 2>&1 &
+trayer --edge bottom --align right --widthtype request --transparent true --alpha 0 --height 32 --SetDockType true --SetPartialStrut true >/tmp/aero-tray.log 2>&1 &
 openbox-session &
 exec /usr/local/bin/aero-shell
 EOF
