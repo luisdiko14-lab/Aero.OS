@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+ACTION="${1:-gui}"
+case "$ACTION" in
+  gui) exec pkexec timeshift-gtk ;;
+  list) exec pkexec timeshift --list ;;
+  snapshot) exec pkexec timeshift --create --comments "Aero OS manual recovery snapshot" --tags D ;;
+  *) echo "Usage: aero-recovery {gui|list|snapshot}" >&2; exit 2 ;;
+esac
