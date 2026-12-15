@@ -8,6 +8,8 @@
 #include <QProcess>
 #include <QScreen>
 #include <QGuiApplication>
+#include <QScreen>
+#include <QShowEvent>
 
 class AeroShell final : public QWidget {
     Q_OBJECT
