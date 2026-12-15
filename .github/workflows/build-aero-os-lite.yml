@@ -4,15 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "config/**"
-      - "src/**"
-      - "scripts/**"
-      - ".github/workflows/build-aero-os-lite.yml"
-      - "README.md"
-  push:
-    tags:
-      - "v*"
+    tags: ["v*"]
 
 permissions:
   contents: write
@@ -31,6 +23,7 @@ jobs:
 
       - name: Install live-build and validation tools
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
             live-build debootstrap squashfs-tools xorriso \
@@ -44,6 +37,7 @@ jobs:
           set -euo pipefail
           test -s config/package-lists/aero.list.chroot
           test -s config/hooks/live/0100-build-aero.hook.chroot
+          test -s config/includes.chroot/usr/src/aero-shell/main.cpp
           test -s src/aero-shell/main.cpp
           bash -n scripts/*.sh
           grep -q 'Debian Trixie' README.md
@@ -93,9 +87,7 @@ jobs:
           } > dist/build-info.txt
 
       - name: QEMU boot smoke test
-        run: |
-          set -euo pipefail
-          bash scripts/qemu-smoke-test.sh dist/Aero-OS-Lite-amd64.iso
+        run: bash scripts/qemu-smoke-test.sh dist/Aero-OS-Lite-amd64.iso
 
       - name: Upload ISO and checksums
         uses: actions/upload-artifact@v4
