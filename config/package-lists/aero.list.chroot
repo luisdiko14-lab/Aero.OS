@@ -7,6 +7,9 @@ sudo
 dbus
 network-manager
 network-manager-gnome
+network-manager-openvpn
+network-manager-openvpn-gnome
+nm-connection-editor
 ca-certificates
 curl
 wget
@@ -39,9 +42,11 @@ lightdm
 lightdm-gtk-greeter
 openbox
 picom
+feh
 xfce4-session
 xterm
 qt6-base-dev
+qt6-qpa-plugins
 cmake
 g++
 make
@@ -73,6 +78,7 @@ htop
 # Graphical installer and Debian live installer support
 calamares
 calamares-settings-debian
+debian-installer-launcher
 os-prober
 
 # Developer tools
@@ -85,3 +91,5 @@ ninja-build
 gdb
 python3
 python3-pip
+python3-pil
+fonts-inter
