@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+if command -v debian-installer-launcher >/dev/null 2>&1; then
+  exec pkexec debian-installer-launcher
+fi
+if command -v calamares >/dev/null 2>&1; then
+  echo "The graphical installer is available as 'calamares'."
+  echo "For a text-mode Debian installer, reboot and choose the text installer entry in the boot menu."
+  exit 0
+fi
+echo "No installer launcher is available in this session. Reboot and use the installer entry on the ISO boot menu." >&2
+exit 1
