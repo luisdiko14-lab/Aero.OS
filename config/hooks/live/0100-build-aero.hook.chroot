@@ -9,6 +9,7 @@ install -m 0755 "$BUILD/aero-shell" /usr/local/bin/aero-shell
 cat > /usr/local/bin/aero-session <<'EOF'
 #!/bin/sh
 xsetroot -solid '#071426' || true
+picom --backend glx --blur-method dual_kawase --blur-strength 5 --daemon >/dev/null 2>&1 || picom --backend xrender --daemon >/dev/null 2>&1 || true
 openbox-session &
 exec /usr/local/bin/aero-shell
 EOF
