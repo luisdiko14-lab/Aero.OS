@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+if command -v debian-installer-launcher >/dev/null 2>&1; then
+  exec pkexec debian-installer-launcher
+fi
+echo "Debian Installer is not available in this live session. Reboot and choose Install from the ISO boot menu." >&2
+exit 1
