@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Terminal Installer Help
+Comment=Instructions for text-mode installation
+Exec=x-terminal-emulator -e /usr/local/bin/aero-install-terminal
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=System;
