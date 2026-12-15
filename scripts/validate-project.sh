@@ -12,6 +12,7 @@ required=(
   config/includes.chroot/usr/local/bin/aero-update
   config/includes.chroot/usr/local/bin/aero-recovery
   config/includes.chroot/usr/local/bin/aero-install
+  config/includes.chroot/usr/local/bin/aero-install-terminal
   config/includes.chroot/etc/lightdm/lightdm.conf.d/20-aero.conf
 )
 for file in "${required[@]}"; do
