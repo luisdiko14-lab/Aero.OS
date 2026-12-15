@@ -13,6 +13,7 @@ required=(
   config/includes.chroot/usr/local/bin/aero-recovery
   config/includes.chroot/usr/local/bin/aero-install
   config/includes.chroot/usr/local/bin/aero-install-debian
+  config/includes.chroot/usr/local/bin/aero-effects-settings
   config/includes.chroot/usr/local/bin/aero-install-terminal
   config/includes.chroot/etc/lightdm/lightdm.conf.d/20-aero.conf
 )
@@ -41,6 +42,7 @@ grep -q 'calamares' config/package-lists/aero.list.chroot
 grep -q 'debian-installer-launcher' config/package-lists/aero.list.chroot
 grep -q 'timeshift' config/package-lists/aero.list.chroot
 grep -q 'picom' config/package-lists/aero.list.chroot
+grep -q 'zenity' config/package-lists/aero.list.chroot
 if grep -RniE 'ubuntu-(desktop|minimal)|ubuntu-base' config src; then
   echo "Aero OS Lite must remain Debian-based, not Ubuntu-based." >&2
   exit 1
