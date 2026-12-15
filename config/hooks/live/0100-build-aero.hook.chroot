@@ -6,14 +6,44 @@ test -s "$SRC/main.cpp"
 cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD" --parallel "$(nproc)"
 install -m 0755 "$BUILD/aero-shell" /usr/local/bin/aero-shell
+
+# Install executable Aero system tools.
+chmod 0755 /usr/local/bin/aero-session /usr/local/bin/aero-install-terminal \
+  /usr/local/bin/aero-effects /usr/local/bin/aero-update \
+  /usr/local/bin/aero-recovery /usr/local/bin/aero-install
+
+# Create a native Aero wallpaper without downloading external assets.
+mkdir -p /usr/share/backgrounds/aero
+python3 - <<'PY'
+from PIL import Image, ImageDraw, ImageFilter
+import math
+w, h = 1920, 1080
+im = Image.new("RGB", (w, h))
+px = im.load()
+for y in range(h):
+    for x in range(w):
+        glow = max(0.0, 1.0 - math.sqrt(((x-1450)/1150)**2 + ((y-300)/850)**2))
+        px[x,y] = (int(4+4*glow), int(12+35*glow), int(28+70*glow))
+d = ImageDraw.Draw(im, "RGBA")
+for i in range(10):
+    inset = i * 42
+    d.arc((850-inset, 80-inset, 1850+inset, 1080+inset), 185, 345, fill=(45,150,255,max(10,55-i*4)), width=3)
+d.polygon([(0,850),(700,540),(1200,1080),(0,1080)], fill=(12,48,88,75))
+d.line([(0,850),(700,540),(1200,1080)], fill=(55,165,255,90), width=3)
+im = im.filter(ImageFilter.GaussianBlur(0.4))
+im.save("/usr/share/backgrounds/aero/aero-wallpaper.png", optimize=True)
+PY
+
 cat > /usr/local/bin/aero-session <<'EOF'
 #!/bin/sh
 xsetroot -solid '#071426' || true
-picom --backend glx --blur-method dual_kawase --blur-strength 5 --daemon >/dev/null 2>&1 || picom --backend xrender --daemon >/dev/null 2>&1 || true
+feh --no-fehbg --bg-fill /usr/share/backgrounds/aero/aero-wallpaper.png >/dev/null 2>&1 || true
+aero-effects balanced >/tmp/aero-effects.log 2>&1 &
 openbox-session &
 exec /usr/local/bin/aero-shell
 EOF
-chmod 0755 /usr/local/bin/aero-session /usr/local/bin/aero-install-terminal /usr/local/bin/aero-effects
+chmod 0755 /usr/local/bin/aero-session
+
 cat > /usr/share/xsessions/aero.desktop <<'EOF'
 [Desktop Entry]
 Name=Aero Desktop
@@ -22,4 +52,24 @@ Exec=/usr/local/bin/aero-session
 Type=Application
 DesktopNames=Aero
 EOF
+
+# Use the live account configured by the ISO boot parameters.
+if [ -f /etc/lightdm/lightdm.conf.d/20-aero.conf ]; then
+  sed -i 's/^autologin-user=.*/autologin-user=aero/' /etc/lightdm/lightdm.conf.d/20-aero.conf
+fi
+
+# Give the installer Aero branding while retaining Debian's tested module setup.
+if [ -f /etc/calamares/settings.conf ] && [ -d /etc/calamares/branding/debian ]; then
+  cp -a /etc/calamares/branding/debian /etc/calamares/branding/aero
+  sed -i 's/^branding: debian$/branding: aero/' /etc/calamares/settings.conf
+  if [ -f /etc/calamares/branding/aero/branding.desc ]; then
+    sed -i \
+      -e 's/^  productName:.*/  productName: Aero OS Lite/' \
+      -e 's/^  shortProductName:.*/  shortProductName: Aero/' \
+      -e 's/^  version:.*/  version: "1.0"/' \
+      -e 's/^  shortVersion:.*/  shortVersion: "1.0"/' \
+      /etc/calamares/branding/aero/branding.desc
+  fi
+fi
+
 rm -rf "$BUILD"
