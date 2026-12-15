@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if command -v calamares >/dev/null 2>&1; then exec pkexec calamares; fi
+if command -v debian-installer-launcher >/dev/null 2>&1; then exec pkexec debian-installer-launcher; fi
+echo "No graphical installer is available. Reboot and choose Install (text mode) from the ISO boot menu." >&2
+exit 1
