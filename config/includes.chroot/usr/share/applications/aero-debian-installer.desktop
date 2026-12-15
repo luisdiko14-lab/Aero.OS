@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Debian Installer
+Comment=Start the Debian live installer
+Exec=aero-install-debian
+Icon=system-software-install
+Terminal=false
+Type=Application
+Categories=System;
