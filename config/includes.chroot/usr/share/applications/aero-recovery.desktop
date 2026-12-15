@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Aero Recovery
+Comment=Create and restore Timeshift recovery snapshots
+Exec=aero-recovery gui
+Icon=drive-harddisk
+Terminal=false
+Type=Application
+Categories=System;
