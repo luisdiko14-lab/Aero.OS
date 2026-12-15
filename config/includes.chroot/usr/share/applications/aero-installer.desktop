@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Install Aero OS Lite
 Comment=Install Aero OS Lite to this computer
-Exec=pkexec calamares
+Exec=aero-install
 Icon=system-software-install
 Terminal=false
 Type=Application
