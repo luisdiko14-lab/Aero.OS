@@ -36,7 +36,7 @@ im.save("/usr/share/backgrounds/aero/aero-wallpaper.png", optimize=True)
 # Generate Aero installer artwork from the same native wallpaper.
 from PIL import ImageFont
 import os, shutil
-brand = "/etc/calamares/branding/aero"
+brand = "/etc/calamares/branding/debian"
 if os.path.isdir(brand):
     shutil.copyfile("/usr/share/backgrounds/aero/aero-wallpaper.png", os.path.join(brand, "welcome.png"))
     shutil.copyfile("/usr/share/backgrounds/aero/aero-wallpaper.png", os.path.join(brand, "slide1.png"))
