@@ -1,9 +1,12 @@
 #!/bin/sh
 set -eu
-if pgrep -x picom >/dev/null 2>&1; then
-  pkill -x picom
-  echo "Aero glass effects disabled for performance."
-else
-  picom --backend glx --blur-method dual_kawase --blur-strength 5 --daemon || picom --backend xrender --daemon
-  echo "Aero glass effects enabled."
-fi
+MODE="${1:-toggle}"
+case "$MODE" in
+  off) pkill -x picom 2>/dev/null || true; echo "Aero effects disabled." ;;
+  low) pkill -x picom 2>/dev/null || true; picom --config /etc/xdg/picom/picom.conf --backend xrender --vsync --daemon; echo "Low-power effects enabled." ;;
+  balanced|on) pkill -x picom 2>/dev/null || true; picom --config /etc/xdg/picom/picom.conf --backend glx --vsync --blur-method dual_kawase --blur-strength 4 --daemon 2>/dev/null || picom --config /etc/xdg/picom/picom.conf --backend xrender --vsync --daemon; echo "Balanced Aero glass effects enabled." ;;
+  high) pkill -x picom 2>/dev/null || true; picom --config /etc/xdg/picom/picom.conf --backend glx --vsync --blur-method dual_kawase --blur-strength 8 --daemon; echo "High-quality Aero glass effects enabled." ;;
+  toggle) if pgrep -x picom >/dev/null 2>&1; then pkill -x picom; echo "Aero effects disabled."; else "$0" balanced; fi ;;
+  status) pgrep -a -x picom || echo "Aero effects are disabled." ;;
+  *) echo "Usage: aero-effects {on|off|toggle|low|balanced|high|status}" >&2; exit 2 ;;
+esac
