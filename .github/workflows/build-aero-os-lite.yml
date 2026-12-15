@@ -52,6 +52,9 @@ jobs:
             -w /work \
             debian:trixie bash -euc '
               export DEBIAN_FRONTEND=noninteractive
+              if [ -f /etc/apt/sources.list.d/debian.sources ]; then
+                sed -i 's/^Components: .*/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources
+              fi
               apt-get update
               apt-get install -y live-build debootstrap squashfs-tools xorriso \
                 grub-pc-bin grub-efi-amd64-bin syslinux isolinux dosfstools mtools
