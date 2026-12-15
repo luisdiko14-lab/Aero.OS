@@ -1,0 +1,121 @@
+name: Build Aero OS Lite
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "config/**"
+      - "src/**"
+      - "scripts/**"
+      - ".github/workflows/build-aero-os-lite.yml"
+      - "README.md"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aero-os-lite-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install live-build and validation tools
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            live-build debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin dosfstools mtools \
+            qemu-system-x86 ovmf
+          live-build --version
+          qemu-system-x86_64 --version
+
+      - name: Validate project inputs
+        run: |
+          set -euo pipefail
+          test -s config/package-lists/aero.list.chroot
+          test -s config/hooks/live/0100-build-aero.hook.chroot
+          test -s src/aero-shell/main.cpp
+          bash -n scripts/*.sh
+          grep -q 'Debian Trixie' README.md
+          if grep -RniE 'ubuntu-(desktop|minimal)|ubuntu-base' config src; then
+            echo "Ubuntu base references are not allowed."
+            exit 1
+          fi
+
+      - name: Configure Debian live image
+        run: |
+          set -euo pipefail
+          lb config \
+            --distribution trixie \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --bootloaders "grub-efi,syslinux" \
+            --debian-installer live \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --apt-recommends true \
+            --apt-indices false \
+            --memtest none \
+            --iso-application "Aero OS Lite" \
+            --iso-publisher "Aero OS Lite Project" \
+            --iso-volume "AERO_OS_LITE"
+
+      - name: Build bootable ISO
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          sudo lb build 2>&1 | tee build.log
+          ISO="$(find . -maxdepth 1 -type f -iname '*.iso' -print -quit)"
+          test -n "$ISO"
+          install -D "$ISO" dist/Aero-OS-Lite-amd64.iso
+          test -s dist/Aero-OS-Lite-amd64.iso
+          xorriso -indev dist/Aero-OS-Lite-amd64.iso -report_el_torito plain
+          xorriso -indev dist/Aero-OS-Lite-amd64.iso -find / -name vmlinuz -print
+          sha256sum dist/Aero-OS-Lite-amd64.iso > dist/SHA256SUMS
+          {
+            echo "Product: Aero OS Lite"
+            echo "Base: Debian Trixie"
+            echo "Architecture: amd64"
+            echo "Firmware: BIOS + UEFI"
+            echo "Commit: $GITHUB_SHA"
+            echo "Workflow run: $GITHUB_RUN_ID"
+            echo "Built: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          } > dist/build-info.txt
+
+      - name: QEMU boot smoke test
+        run: |
+          set -euo pipefail
+          bash scripts/qemu-smoke-test.sh dist/Aero-OS-Lite-amd64.iso
+
+      - name: Upload ISO and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aero-OS-Lite-amd64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Publish GitHub prerelease
+        if: success() && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('aero-os-lite-build-{0}', github.run_number) }}
+          name: Aero OS Lite build ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: |
+            dist/Aero-OS-Lite-amd64.iso
+            dist/SHA256SUMS
+            dist/build-info.txt
