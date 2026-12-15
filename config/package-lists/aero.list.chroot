@@ -36,6 +36,15 @@ usbutils
 lshw
 firmware-linux
 firmware-linux-nonfree
+lxpolkit
+thunar-volman
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-mediatek
+intel-microcode
+amd64-microcode
 firmware-misc-nonfree
 btrfs-progs
 e2fsprogs
