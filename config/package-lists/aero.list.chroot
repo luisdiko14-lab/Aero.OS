@@ -61,6 +61,7 @@ xfce4-settings
 xfce4-power-manager
 xfce4-notifyd
 xfce4-clipman
+zenity
 volumeicon-alsa
 brightnessctl
 
