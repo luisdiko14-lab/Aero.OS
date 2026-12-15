@@ -54,3 +54,8 @@ The release is marked as a prerelease until physical-hardware testing is complet
 ## Validation status
 
 This repository contains the initial implementation foundation. A successful ISO build and QEMU smoke test are required before calling a release boot-tested. The QEMU check verifies that the emulator can keep the ISO boot process running; it does **not** prove successful graphical login or installer correctness. Physical-hardware compatibility, disk installation, suspend/resume, graphics acceleration and application integration still require broader testing. Never install to a disk containing important data without a verified backup.
+
+
+## Build status
+
+The main-branch workflow runs the ISO build, BIOS/UEFI QEMU smoke tests, checksum generation and prerelease publication. Check the latest run under the repository's Actions tab; a release is created only if every required build and smoke-test step succeeds.
