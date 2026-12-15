@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+choice="$(zenity --list --title="Aero Visual Effects" --text="Choose a visual profile. Lower profiles reduce GPU load." --column="Profile" --column="Description" "Low power" "No blur; reduced GPU load" "Balanced" "Glass blur and smooth shadows" "High quality" "Stronger blur and effects" "Off" "Disable compositor effects" --width=520 --height=340)" || exit 0
+case "$choice" in
+  "Low power") aero-effects low ;;
+  "Balanced") aero-effects balanced ;;
+  "High quality") aero-effects high ;;
+  "Off") aero-effects off ;;
+esac
+zenity --info --title="Aero Visual Effects" --text="The selected profile has been applied." --width=360
