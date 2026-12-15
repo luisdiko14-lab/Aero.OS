@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: aero-os-lite-${{ github.ref }}
+  group: aero-os-lite-final-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
