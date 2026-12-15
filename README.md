@@ -1,61 +1,49 @@
 # Aero OS Lite
 
-Aero OS Lite is an independent Debian-based desktop distribution with an original dark-glass, neon-blue desktop. It is **not based on Ubuntu**.
+**Aero OS Lite** is a Debian Trixie-based x86-64 desktop distribution. It is not Ubuntu. The project ships an original Qt 6/C++ Aero shell with a dark-glass interface, neon-blue accents and a centered bottom dock.
 
-## Current implementation
+## Implemented system
 
-- Debian Trixie minimal base, x86-64.
-- Custom Qt 6 Aero shell with a centered bottom dock and application launcher.
-- Openbox window manager and LightDM login.
-- BIOS + UEFI hybrid ISO target.
-- Debian live installer entry and a terminal-based installer path.
-- Btrfs and EXT4 filesystem tools.
-- Manual update policy; unattended upgrades are not enabled.
-- Btrfs snapshot/recovery utilities and documentation.
-- Qt/C++ and Rust development tools.
-- QEMU boot smoke test, ISO checksum, workflow artifact and GitHub Release.
+- **Base:** Debian Trixie minimal, systemd, live-boot and NetworkManager.
+- **Desktop:** Qt 6 Aero shell, Openbox window manager, LightDM session, centered bottom dock, Start menu, full-screen application launcher and live clock.
+- **Visual design:** dark GTK defaults, Inter font, generated Aero wallpaper, picom glass/blur compositor, rounded-window shadows and fading.
+- **Performance:** Aero Effects profiles: low, balanced, high and off, so effects can be reduced or disabled on slower graphics.
+- **Tray and hardware controls:** NetworkManager, Wi-Fi/VPN controls, Bluetooth applet, volume applet, power manager, notifications and clipboard manager.
+- **Applications:** Firefox ESR, Thunar, Mousepad, LibreOffice, VLC, GIMP, Evince, Ristretto, archive manager, terminal, system monitor and settings.
+- **Installers:** Calamares graphical installer plus Debian Installer media support (graphical and text boot entries).
+- **Filesystems:** EXT4 and Btrfs tools; Calamares partitioning can select the target filesystem. Timeshift supports rsync and Btrfs snapshot modes.
+- **Recovery:** Timeshift GUI, snapshot creation and snapshot listing. Configure a snapshot destination after installing Aero OS Lite.
+- **Updates:** manual APT update/upgrade launcher; automatic unattended upgrades are not enabled.
+- **Development:** C/C++ toolchain, Qt 6 development files, CMake, Ninja, Clang, GDB, Rust and Cargo.
 
-## Build an ISO
+## Build and release
 
-1. Open **Actions → Build Aero OS Lite**.
-2. Choose **Run workflow**.
-3. Wait for the ISO build, ISO checks and QEMU smoke test.
-4. Download the ISO and `SHA256SUMS` from the workflow artifact or GitHub prerelease.
+Open **Actions → Build Aero OS Lite → Run workflow**. A successful run:
 
-A local build requires Debian Trixie with `live-build`, `debootstrap`, `squashfs-tools`, `xorriso`, `grub-pc-bin`, `grub-efi-amd64-bin`, and `dosfstools`.
+1. Validates shell scripts, source synchronization and required components.
+2. Checks every requested package against Debian Trixie package metadata.
+3. Builds the hybrid ISO inside a Debian Trixie container using live-build.
+4. Checks the ISO boot catalog for BIOS and UEFI boot entries.
+5. Runs QEMU smoke tests for both firmware paths with a 2 GB guest.
+6. Generates SHA256 checksums and build metadata.
+7. Uploads the ISO artifact and publishes a GitHub prerelease.
 
-```bash
-sudo apt update
-sudo apt install live-build debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin dosfstools
-lb config
-sudo lb build
-```
+Release files:
+- Aero-OS-Lite-amd64.iso
+- SHA256SUMS
+- build-info.txt
 
 ## Hardware target
 
-- Minimum target: 2 GB RAM (the full application suite may perform better with more).
-- x86-64 processor.
-- 20 GB free disk space recommended for installation.
-- UEFI or legacy BIOS boot.
+- Minimum target: 2 GB RAM (the full application suite is more comfortable with additional memory).
+- x86-64 CPU.
+- UEFI or legacy BIOS.
+- 20 GB free installation space recommended.
 
-## Recovery
+## Local build
 
-On an installed Btrfs system, create and list snapshots using the installed Btrfs tools or Timeshift. The installer should be used carefully: verify the target disk and back up important data before making partition changes.
+Use Debian Trixie and install live-build, debootstrap, squashfs-tools, xorriso, grub-pc-bin, grub-efi-amd64-bin, syslinux, isolinux, dosfstools and mtools. Then run the same configuration and build commands shown in the GitHub Actions workflow.
 
-## Release files
+## Validation limits
 
-Each successful workflow run publishes:
-- `Aero-OS-Lite-amd64.iso`
-- `SHA256SUMS`
-- `build-info.txt`
-
-The release is marked as a prerelease until physical-hardware testing is complete.
-
-## Validation status
-
-This repository contains the initial implementation foundation. A successful ISO build and QEMU smoke test are required before calling a release boot-tested. The QEMU check verifies that the emulator can keep the ISO boot process running; it does **not** prove successful graphical login or installer correctness. Physical-hardware compatibility, disk installation, suspend/resume, graphics acceleration and application integration still require broader testing. Never install to a disk containing important data without a verified backup.
-
-
-## Build status
-
-The main-branch workflow runs the ISO build, BIOS/UEFI QEMU smoke tests, checksum generation and prerelease publication. Check the latest run under the repository's Actions tab; a release is created only if every required build and smoke-test step succeeds.
+The QEMU job is a boot-process smoke test for BIOS and UEFI, not a full visual acceptance test. It does not prove that every GPU, Wi-Fi chipset, suspend/resume path, physical installer or recovery scenario works. The first successful ISO must still be tested interactively in QEMU and on real hardware before calling the distribution production-ready. Back up important data before installing or restoring snapshots.
