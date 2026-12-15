@@ -43,6 +43,7 @@ grep -q 'debian-installer-launcher' config/package-lists/aero.list.chroot
 grep -q 'timeshift' config/package-lists/aero.list.chroot
 grep -q 'picom' config/package-lists/aero.list.chroot
 grep -q 'zenity' config/package-lists/aero.list.chroot
+grep -q 'lxpolkit' config/package-lists/aero.list.chroot
 if grep -RniE 'ubuntu-(desktop|minimal)|ubuntu-base' config src; then
   echo "Aero OS Lite must remain Debian-based, not Ubuntu-based." >&2
   exit 1
