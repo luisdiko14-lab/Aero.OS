@@ -1,7 +1,6 @@
 # Alpine lightweight Aero desktop and hardware packages
 xorg-server
 xinit
-xf86-video-modesetting
 xf86-input-libinput
 mesa-dri-gallium
 openbox
@@ -31,6 +30,7 @@ qterminal
 pavucontrol
 doas
 util-linux
+agetty
 bash
 bash-completion
 curl
