@@ -42,7 +42,7 @@ jobs:
               if ! apk search -x "$package" | grep -q .; then echo "Alpine package unavailable: $package" >&2; exit 1; fi
             done < /work/super-lite/packages.txt
             cmake -S /work/src/aero-shell -B /tmp/aero-build -DCMAKE_BUILD_TYPE=Release
-            cmake --build /tmp/aero-build --parallel "$(nproc)"
+            cmake --build /tmp/aero-build --parallel 1
             echo "Checking compiled Aero shell at /tmp/aero-build/aero-shell"
             ls -lah /tmp/aero-build
             test -s /tmp/aero-build/aero-shell
@@ -51,6 +51,7 @@ jobs:
             # mkimage --usermode must run unprivileged. Use Alpine's
             # built-in nobody account; do not call adduser (syntax differs
             # across distributions and can accidentally run on the host).
+            echo "TRACE: preparing mkimage directories"
             mkdir -p /tmp/mkimage-home /tmp/aero-dist
             test -s /work/dist/mkimg.aero-super-lite.sh
             test -s /work/dist/aero-super-lite.apkovl.sh
@@ -64,9 +65,11 @@ jobs:
             # The aports checkout is read-only input; recursively chowning its 24k+ files is
             # unnecessary and can stall/fail the runner. Only give the builder ownership
             # of its writable output and HOME directories.
+            echo "TRACE: assigning writable directory ownership"
             chown -R nobody:nobody /tmp/aero-dist /tmp/mkimage-home
+            echo "TRACE: setting aports read permissions"
             chmod -R a+rX /tmp/aports
-            echo "Starting Alpine mkimage as nobody"
+            echo "TRACE: permissions complete; starting Alpine mkimage as nobody"
             su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\"" 2>&1 | tee /tmp/aero-mkimage.log
             echo "Alpine mkimage finished; output directory:"
             ls -lah /tmp/aero-dist
