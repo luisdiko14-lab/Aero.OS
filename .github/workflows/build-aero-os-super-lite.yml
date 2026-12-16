@@ -51,7 +51,7 @@ jobs:
             test -s /tmp/aero-build/aero-shell
             echo "Aero shell binary exists and is non-empty."
 
-            # mkimage --usermode must run unprivileged. Use Alpine's
+            # mkimage --usermode must run unprivileged. Use Alpine
             # built-in nobody account; do not call adduser (syntax differs
             # across distributions and can accidentally run on the host).
             echo "TRACE: preparing mkimage directories"
@@ -76,7 +76,7 @@ jobs:
             # The overlay refuses to produce an image unless the compiled
             # Aero desktop binary is explicitly supplied. Keep it readable
             # to the unprivileged mkimage builder and pass its path through
-            # su's environment (su otherwise drops caller environment).
+            # the environment passed to su (su otherwise drops caller environment).
             install -D -m 0755 /tmp/aero-build/aero-shell /tmp/mkimage-home/aero-shell
             # The aports checkout is read-only input; recursively chowning its 24k+ files is
             # unnecessary and can stall/fail the runner. Only give the builder ownership
