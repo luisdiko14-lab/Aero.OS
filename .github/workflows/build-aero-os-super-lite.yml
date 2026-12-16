@@ -20,7 +20,6 @@ jobs:
       - name: Install QEMU and ISO tools
         run: |
           set -euo pipefail
-          sudo -i
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso
       - name: Validate Super Lite source
@@ -28,25 +27,28 @@ jobs:
       - name: Build Alpine ISO
         run: |
           set -euo pipefail
-          sudo -i
           mkdir -p dist
           docker run --privileged --rm -v "$GITHUB_WORKSPACE:/work" -w /work alpine:latest sh -euc '
             apk add --no-cache alpine-sdk alpine-conf apk-tools fakeroot syslinux xorriso mtools grub git bash coreutils squashfs-tools cmake g++ qt6-qtbase-dev
             ALPINE_VERSION="$(cut -d. -f1,2 /etc/alpine-release)"
             REPO_BASE="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}"
             git clone --depth 1 https://github.com/alpinelinux/aports.git /tmp/aports
-            mkdir -p "$HOME/.mkimage"
-            cp /work/super-lite/mkimg.aero-super-lite.sh "$HOME/.mkimage/"
-            cp /work/super-lite/aero-super-lite.apkovl.sh "$HOME/.mkimage/"
             while IFS= read -r package; do
               case "$package" in ""|\#*) continue ;; esac
               if ! apk search -x "$package" | grep -q .; then echo "Alpine package unavailable: $package" >&2; exit 1; fi
             done < /work/super-lite/packages.txt
             cmake -S /work/src/aero-shell -B /tmp/aero-build -DCMAKE_BUILD_TYPE=Release
             cmake --build /tmp/aero-build --parallel "$(nproc)"
-            export AERO_SHELL_BINARY=/tmp/aero-build/aero-shell
-            test -s "$AERO_SHELL_BINARY"
-            /tmp/aports/scripts/mkimage.sh --tag "$ALPINE_VERSION" --outdir /work/dist --arch x86_64 --profile aero-super-lite --repository "$REPO_BASE/main" --repository "$REPO_BASE/community"
+            test -s /tmp/aero-build/aero-shell
+
+            # mkimage's --usermode is deliberately run as an unprivileged
+            # builder. Package installation and compilation above remain root.
+            adduser -D -h /home/builder builder
+            mkdir -p /home/builder/.mkimage
+            cp /work/super-lite/mkimg.aero-super-lite.sh /home/builder/.mkimage/
+            cp /work/super-lite/aero-super-lite.apkovl.sh /home/builder/.mkimage/
+            chown -R builder:builder /tmp/aports /work/dist /home/builder
+            su builder -s /bin/sh -c "HOME=/home/builder /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /work/dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\""
             ISO="$(find /work/dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
             test -n "$ISO"
             cp "$ISO" /work/dist/Aero-OS-Super-Lite-x86_64.iso
