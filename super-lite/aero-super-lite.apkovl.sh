@@ -1,23 +1,8 @@
 #!/bin/sh
 set -eu
-mkdir -p etc/local.d etc/runlevels/default etc/doas.d home/aero etc/xdg
+mkdir -p etc/local.d etc/runlevels/default etc/doas.d etc/init.d home/aero etc/xdg
 if [ -f etc/inittab ]; then
   sed -i 's|^tty1::respawn:.*|tty1::respawn:/sbin/agetty --autologin aero --noclear 38400 tty1 linux|' etc/inittab
-fi
-if ! grep -q '^aero:' etc/passwd 2>/dev/null; then
-  echo 'aero:x:1000:1000:Aero Live User:/home/aero:/bin/ash' >> etc/passwd
-fi
-if ! grep -q '^aero:' etc/group 2>/dev/null; then
-  cat >> etc/group <<'GROUPS'
-aero:x:1000:
-wheel:x:10:aero
-audio:x:18:aero
-video:x:27:aero
-input:x:97:aero
-GROUPS
-fi
-if ! grep -q '^aero:' etc/shadow 2>/dev/null; then
-  echo 'aero:!:0:0:99999:7:::' >> etc/shadow
 fi
 cat > home/aero/.profile <<'PROFILE'
 if [ -z "${DISPLAY:-}" ] && [ "$(tty 2>/dev/null || true)" = "/dev/tty1" ]; then
@@ -34,6 +19,22 @@ exec /usr/local/bin/aero-shell
 XINIT
 chmod 0755 home/aero/.xinitrc
 chown -R 1000:1000 home/aero 2>/dev/null || true
+cat > etc/init.d/aero-user <<'SERVICE'
+#!/sbin/openrc-run
+description="Create the Aero live desktop account"
+depend() { before local; }
+start() {
+  ebegin "Preparing Aero live user"
+  if ! id aero >/dev/null 2>&1; then adduser -D -u 1000 -G wheel -s /bin/ash aero; fi
+  for group in audio video input; do addgroup aero "$group" 2>/dev/null || true; done
+  mkdir -p /home/aero
+  chown -R aero:aero /home/aero
+  eend 0
+}
+SERVICE
+chmod 0755 etc/init.d/aero-user
+ln -sf /etc/init.d/aero-user etc/runlevels/default/aero-user
+
 cat > etc/doas.d/doas.conf <<'DOAS'
 permit persist :wheel
 DOAS
