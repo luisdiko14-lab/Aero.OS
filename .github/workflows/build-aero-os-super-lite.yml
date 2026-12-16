@@ -38,7 +38,7 @@ jobs:
             cp /work/super-lite/aero-super-lite.apkovl.sh "$HOME/.mkimage/"
             while IFS= read -r package; do
               case "$package" in ""|\#*) continue ;; esac
-              apk search -x "$package" >/dev/null || { echo "Alpine package unavailable: $package" >&2; exit 1; }
+              if ! apk search -x "$package" | grep -q .; then echo "Alpine package unavailable: $package" >&2; exit 1; fi
             done < /work/super-lite/packages.txt
             cmake -S /work/src/aero-shell -B /tmp/aero-build -DCMAKE_BUILD_TYPE=Release
             cmake --build /tmp/aero-build --parallel "$(nproc)"
