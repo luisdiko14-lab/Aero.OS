@@ -1,0 +1,136 @@
+name: Build Aero OS Super Lite
+on:
+  workflow_dispatch:
+  push:
+    branches: [alpine-super-lite]
+    paths: ["super-lite/**", ".github/workflows/build-aero-os-super-lite.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: aero-os-super-lite-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: alpine-super-lite
+      - name: Install QEMU and ISO tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso
+      - name: Validate Super Lite source
+        run: bash super-lite/validate-project.sh
+      - name: Build Alpine ISO
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          test -s "$GITHUB_WORKSPACE/super-lite/mkimg.aero-super-lite.sh"
+          test -s "$GITHUB_WORKSPACE/super-lite/aero-super-lite.apkovl.sh"
+          cp super-lite/mkimg.aero-super-lite.sh dist/
+          cp super-lite/aero-super-lite.apkovl.sh dist/
+          docker run --privileged --rm --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work" -w /work alpine:latest sh -euxc '
+            apk add --no-cache alpine-sdk alpine-conf apk-tools fakeroot syslinux xorriso mtools grub git bash coreutils squashfs-tools cmake g++ qt6-qtbase-dev
+            test -d /work
+            test -d /work/src/aero-shell
+            test -d /work/super-lite
+            ALPINE_VERSION="$(cut -d. -f1,2 /etc/alpine-release)"
+            REPO_BASE="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}"
+            git clone --depth 1 https://github.com/alpinelinux/aports.git /tmp/aports
+            while IFS= read -r package; do
+              case "$package" in ""|\#*) continue ;; esac
+              if ! apk search -x "$package" | grep -q .; then echo "Alpine package unavailable: $package" >&2; exit 1; fi
+            done < /work/super-lite/packages.txt
+            cmake -S /work/src/aero-shell -B /tmp/aero-build -DCMAKE_BUILD_TYPE=Release
+            cmake --build /tmp/aero-build --parallel 1
+            echo "Checking compiled Aero shell at /tmp/aero-build/aero-shell"
+            ls -lah /tmp/aero-build
+            test -s /tmp/aero-build/aero-shell
+            echo "Aero shell binary exists and is non-empty."
+
+            # mkimage --usermode must run unprivileged. Use Alpine's
+            # built-in nobody account; do not call adduser (syntax differs
+            # across distributions and can accidentally run on the host).
+            echo "TRACE: preparing mkimage directories"
+            echo "TRACE: identity and filesystem state"
+            id
+            df -h / /tmp /work || true
+            ls -ld /tmp /work || true
+            if ! mkdir -pv /tmp/mkimage-home /tmp/aero-dist; then
+              echo "ERROR: cannot create mkimage working directories" >&2
+              df -ih / /tmp /work || true
+              ls -lah /tmp || true
+              exit 1
+            fi
+            test -d /tmp/mkimage-home
+            test -d /tmp/aero-dist
+            test -s /work/dist/mkimg.aero-super-lite.sh
+            test -s /work/dist/aero-super-lite.apkovl.sh
+            test -s /work/super-lite/packages.txt
+            cp /work/dist/mkimg.aero-super-lite.sh /tmp/mkimage-home/
+            cp /work/dist/aero-super-lite.apkovl.sh /tmp/mkimage-home/
+            cp /work/super-lite/packages.txt /tmp/mkimage-home/packages.txt
+            # The overlay refuses to produce an image unless the compiled
+            # Aero desktop binary is explicitly supplied. Keep it readable
+            # to the unprivileged mkimage builder and pass its path through
+            # su's environment (su otherwise drops caller environment).
+            install -D -m 0755 /tmp/aero-build/aero-shell /tmp/mkimage-home/aero-shell
+            # The aports checkout is read-only input; recursively chowning its 24k+ files is
+            # unnecessary and can stall/fail the runner. Only give the builder ownership
+            # of its writable output and HOME directories.
+            echo "TRACE: assigning writable directory ownership"
+            chown -R nobody:nobody /tmp/aero-dist /tmp/mkimage-home
+            echo "TRACE: setting aports read permissions"
+            chmod -R a+rX /tmp/aports
+            echo "TRACE: permissions complete; starting Alpine mkimage as nobody"
+            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell AERO_PACKAGES_FILE=/tmp/mkimage-home/packages.txt /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\"" 2>&1 | tee /tmp/aero-mkimage.log
+            echo "Alpine mkimage finished; output directory:"
+            ls -lah /tmp/aero-dist
+            ISO="$(find /tmp/aero-dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
+            test -n "$ISO"
+            cp "$ISO" /work/dist/Aero-OS-Super-Lite-x86_64.iso
+          '
+      - name: Verify ISO and boot entries
+        run: |
+          set -euo pipefail
+          ISO=dist/Aero-OS-Super-Lite-x86_64.iso
+          test -s "$ISO"
+          file "$ISO" | grep -qi 'ISO 9660'
+          xorriso -indev "$ISO" -report_el_torito plain | tee dist/boot-catalog.txt
+          grep -Eiq '0x00|BIOS' dist/boot-catalog.txt
+          grep -Eiq '0xef|EFI' dist/boot-catalog.txt
+          sha256sum "$ISO" > dist/SHA256SUMS
+          {
+            echo "Product: Aero OS Super Lite"
+            echo "Base: Alpine Linux"
+            echo "Package manager: apk"
+            echo "Architecture: x86_64"
+            echo "Firmware: BIOS + UEFI"
+            echo "Commit: $GITHUB_SHA"
+            echo "Built: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          } > dist/build-info.txt
+      - name: QEMU BIOS and UEFI smoke tests
+        run: bash super-lite/qemu-smoke-test.sh dist/Aero-OS-Super-Lite-x86_64.iso
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aero-OS-Super-Lite-x86_64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Publish Super Lite prerelease
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aero-os-super-lite-build-${{ github.run_number }}
+          name: Aero OS Super Lite build ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: |
+            dist/Aero-OS-Super-Lite-x86_64.iso
+            dist/SHA256SUMS
+            dist/build-info.txt

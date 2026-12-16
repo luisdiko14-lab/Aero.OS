@@ -1,49 +1,38 @@
-# Aero OS Lite
+# Aero OS Super Lite
 
-**Aero OS Lite** is a Debian Trixie-based x86-64 desktop distribution. It is not Ubuntu. The project ships an original Qt 6/C++ Aero shell with a dark-glass interface, neon-blue accents and a centered bottom dock.
+**Aero OS Super Lite** is the separate Alpine Linux edition of Aero OS. It lives on the `alpine-super-lite` branch. The original Debian-based Aero OS Lite remains on `main` and is not modified by Super Lite development.
 
-## Implemented system
+## Super Lite design
 
-- **Base:** Debian Trixie minimal, systemd, live-boot and NetworkManager.
-- **Desktop:** Qt 6 Aero shell, Openbox window manager, LightDM session, centered bottom dock, Start menu, full-screen application launcher and live clock.
-- **Visual design:** dark GTK defaults, Inter font, generated Aero wallpaper, picom glass/blur compositor, rounded-window shadows and fading.
-- **Performance:** Aero Effects profiles: low, balanced, high and off, so effects can be reduced or disabled on slower graphics.
-- **Tray and hardware controls:** NetworkManager, Wi-Fi/VPN controls, Bluetooth applet, volume applet, power manager, notifications and clipboard manager.
-- **Applications:** Firefox ESR, Thunar, Mousepad, LibreOffice, VLC, GIMP, Evince, Ristretto, archive manager, terminal, system monitor and settings.
-- **Installers:** Calamares graphical installer plus Debian Installer media support (graphical and text boot entries).
-- **Filesystems:** EXT4 and Btrfs tools; Calamares partitioning can select the target filesystem. Timeshift supports rsync and Btrfs snapshot modes.
-- **Recovery:** Timeshift GUI, snapshot creation and snapshot listing. Configure a snapshot destination after installing Aero OS Lite.
-- **Updates:** manual APT update/upgrade launcher; automatic unattended upgrades are not enabled.
-- **Development:** C/C++ toolchain, Qt 6 development files, CMake, Ninja, Clang, GDB, Rust and Cargo.
+- **Base:** Alpine Linux x86_64, musl libc, OpenRC and `apk`.
+- **Desktop:** existing Aero Qt 6/C++ shell, Openbox, tint2 and optional picom compositor.
+- **Lightweight approach:** no Debian live-build, APT, systemd, Calamares or large office/graphics suite.
+- **Boot:** Alpine's official mkimage pipeline, hybrid ISO with BIOS and UEFI boot support.
+- **Filesystems:** EXT4 and Btrfs tools, FAT utilities, partitioning and encryption utilities.
+- **Networking:** NetworkManager, Wi-Fi and VPN packages, Bluetooth support.
+- **Audio:** PipeWire, WirePlumber and ALSA utilities.
+- **Development:** C/C++, Qt 6, CMake, Ninja, Rust and Cargo.
+- **Updates:** manual Alpine package updates using `apk`; no unattended upgrades.
+- **Live desktop:** automatic Aero live-session login on tty1.
 
-## Build and release
+## Build
 
-Open **Actions → Build Aero OS Lite → Run workflow**. A successful run:
+Open **Actions → Build Aero OS Super Lite → Run workflow** on the `alpine-super-lite` branch. It installs Alpine build tools, validates Alpine packages, compiles the Aero Qt shell, builds an ISO through Alpine's official `mkimage.sh`, checks BIOS/UEFI entries, runs QEMU smoke tests and publishes the ISO with SHA256 metadata.
 
-1. Validates shell scripts, source synchronization and required components.
-2. Checks every requested package against Debian Trixie package metadata.
-3. Builds the hybrid ISO inside a Debian Trixie container using live-build.
-4. Checks the ISO boot catalog for BIOS and UEFI boot entries.
-5. Runs QEMU smoke tests for both firmware paths with a 2 GB guest.
-6. Generates SHA256 checksums and build metadata.
-7. Uploads the ISO artifact and publishes a GitHub prerelease.
+## Interactive VM testing
 
-Release files:
-- Aero-OS-Lite-amd64.iso
-- SHA256SUMS
-- build-info.txt
+Open **Actions → Test Aero OS Super Lite in QEMU VM → Run workflow**. Supply a direct ISO URL and choose RAM (2–12 GB), CPU (1–4 cores), runtime (1–300 minutes) and BIOS/UEFI. It starts QEMU with VNC, exposes noVNC through a Cloudflare Quick Tunnel and prints the browser URL in the Actions log.
 
-## Hardware target
+## Package management
 
-- Minimum target: 2 GB RAM (the full application suite is more comfortable with additional memory).
-- x86-64 CPU.
-- UEFI or legacy BIOS.
-- 20 GB free installation space recommended.
+Alpine uses `apk`, not APT:
 
-## Local build
-
-Use Debian Trixie and install live-build, debootstrap, squashfs-tools, xorriso, grub-pc-bin, grub-efi-amd64-bin, syslinux, isolinux, dosfstools and mtools. Then run the same configuration and build commands shown in the GitHub Actions workflow.
+```sh
+doas apk update
+doas apk upgrade
+doas apk add package-name
+```
 
 ## Validation limits
 
-The QEMU job is a boot-process smoke test for BIOS and UEFI, not a full visual acceptance test. It does not prove that every GPU, Wi-Fi chipset, suspend/resume path, physical installer or recovery scenario works. The first successful ISO must still be tested interactively in QEMU and on real hardware before calling the distribution production-ready. Back up important data before installing or restoring snapshots.
+The QEMU smoke test checks that the boot process remains alive; it does not prove graphical login, Wi-Fi, audio, installer or physical hardware compatibility. The first ISO must be tested interactively through VNC before calling the desktop production-ready.
