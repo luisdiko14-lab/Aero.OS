@@ -102,7 +102,7 @@ if [ -f /etc/calamares/settings.conf ] && [ -d /etc/calamares/branding/debian ];
       -e 's/^([[:space:]]*SidebarBackgroundCurrent:[[:space:]]*).*/\1"#123A60"/' \
       /etc/calamares/branding/aero/branding.desc
     if [ -f /etc/calamares/branding/aero/show.qml ]; then
-      sed -i 's/Debian GNU\\/Linux/Aero OS Lite/g' /etc/calamares/branding/aero/show.qml
+      sed -i 's|Debian GNU/Linux|Aero OS Lite|g' /etc/calamares/branding/aero/show.qml
     fi
   fi
 fi
