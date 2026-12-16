@@ -53,8 +53,13 @@ jobs:
             test -s /work/dist/aero-super-lite.apkovl.sh
             cp /work/dist/mkimg.aero-super-lite.sh /tmp/mkimage-home/
             cp /work/dist/aero-super-lite.apkovl.sh /tmp/mkimage-home/
+            # The overlay refuses to produce an image unless the compiled
+            # Aero desktop binary is explicitly supplied. Keep it readable
+            # to the unprivileged mkimage builder and pass its path through
+            # su's environment (su otherwise drops caller environment).
+            install -D -m 0755 /tmp/aero-build/aero-shell /tmp/mkimage-home/aero-shell
             chown -R nobody:nobody /tmp/aports /tmp/aero-dist /tmp/mkimage-home
-            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\""
+            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\""
             ISO="$(find /tmp/aero-dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
             test -n "$ISO"
             cp "$ISO" /work/dist/Aero-OS-Super-Lite-x86_64.iso
