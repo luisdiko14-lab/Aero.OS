@@ -1,0 +1,6 @@
+AERO_SHELL_VERSION = 1.0
+AERO_SHELL_SITE = $(BR2_EXTERNAL_AERO_ULTRA_PATH)/../src/aero-shell
+AERO_SHELL_SITE_METHOD = local
+AERO_SHELL_DEPENDENCIES = qt6base
+
+$(eval $(cmake-package))

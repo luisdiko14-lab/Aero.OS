@@ -19,6 +19,12 @@
 
 Open **Actions → Build Aero OS Super Lite → Run workflow** on the `alpine-super-lite` branch. It installs Alpine build tools, validates Alpine packages, compiles the Aero Qt shell, builds an ISO through Alpine's official `mkimage.sh`, checks BIOS/UEFI entries, runs QEMU smoke tests and publishes the ISO with SHA256 metadata.
 
+## Aero OS Ultra Lite
+
+**Aero OS Ultra Lite** is built from source with Buildroot. Its target image contains a Buildroot-built Linux kernel, musl toolchain, BusyBox userspace, Xorg, Openbox and the Aero Qt shell; it does not use an Alpine or Debian root filesystem. Buildroot is only the cross-build system. The live root filesystem is a compressed initramfs inside a BIOS/UEFI ISO.
+
+Open **Actions → Build Aero OS Ultra Lite → Run workflow** on the `alpine-super-lite` branch to build the ISO and run BIOS/UEFI QEMU smoke tests. The Aero launcher hides applications that are not installed in this minimal image.
+
 ## Interactive VM testing
 
 Open **Actions → Test Aero OS Super Lite in QEMU VM → Run workflow**. Supply a direct ISO URL and choose RAM (2–12 GB), CPU (1–4 cores), runtime (1–300 minutes) and BIOS/UEFI. It starts QEMU with VNC, exposes noVNC through a Cloudflare Quick Tunnel and prints the browser URL in the Actions log.

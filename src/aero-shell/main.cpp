@@ -10,6 +10,7 @@
 #include <QScreen>
 #include <QShowEvent>
 #include <QGuiApplication>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QDateTime>
 #include <QTimer>
@@ -64,7 +65,11 @@ private:
     QFrame *launcher = nullptr;
     QFrame *startMenu = nullptr;
     QLabel *clockLabel = nullptr;
+    bool commandAvailable(const QString &command) const {
+        return !QStandardPaths::findExecutable(command.section(' ', 0, 0)).isEmpty();
+    }
     void addAppButton(QHBoxLayout *layout, const QString &label, const QString &command) {
+        if (!commandAvailable(command)) return;
         auto *button = new QPushButton(label);
         layout->addWidget(button);
         connect(button, &QPushButton::clicked, this, [this, command] { launch(command); });
@@ -91,9 +96,13 @@ private:
         grid->addWidget(heading, 0, 0, 1, 4);
         const QStringList names{"Files","Web Browser","Terminal","Text Editor","Office","Media Player","Image Editor","System Monitor","Install Aero OS","Debian Installer","Text Installer","Display Settings","Network Settings","Bluetooth","Visual Effects","Recovery","System Updates"};
         const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","libreoffice","vlc","gimp","htop","aero-install","aero-install-debian","qterminal -e aero-install-terminal","xfce4-settings-manager","nm-connection-editor","blueman-manager","aero-effects-settings","aero-recovery gui","aero-update"};
-        for (int i=0;i<names.size();++i) addLauncherItem(grid,names[i],commands[i],i);
+        int launcherIndex = 0;
+        for (int appIndex=0;appIndex<names.size();++appIndex) {
+            if (!commandAvailable(commands[appIndex])) continue;
+            addLauncherItem(grid,names[appIndex],commands[appIndex],launcherIndex++);
+        }
         auto *close = new QPushButton("Close launcher");
-        grid->addWidget(close, 5, 3);
+        grid->addWidget(close, 1 + launcherIndex / 4, launcherIndex % 4);
         connect(close, &QPushButton::clicked, launcher, &QWidget::hide);
         launcher->hide();
     }
@@ -108,10 +117,11 @@ private:
         box->addWidget(title);
         const QStringList names{"Files","Browser","Terminal","Text Editor","Settings","Visual Effects","Recovery","System Updates","Install Aero OS","Debian Installer","Text Installer","Power options"};
         const QStringList commands{"thunar","firefox-esr","qterminal","mousepad","xfce4-settings-manager","aero-effects-settings","aero-recovery gui","aero-update","aero-install","aero-install-debian","qterminal -e aero-install-terminal","xfce4-session-logout"};
-        for (int i=0;i<names.size();++i) {
-            auto *button = new QPushButton(names[i]);
+        for (int appIndex=0;appIndex<names.size();++appIndex) {
+            if (!commandAvailable(commands[appIndex])) continue;
+            auto *button = new QPushButton(names[appIndex]);
             box->addWidget(button);
-            connect(button,&QPushButton::clicked,this,[this,command=commands[i]] { launch(command); startMenu->hide(); });
+            connect(button,&QPushButton::clicked,this,[this,command=commands[appIndex]] { launch(command); startMenu->hide(); });
         }
         auto *all = new QPushButton("View all applications  →");
         box->addWidget(all);
