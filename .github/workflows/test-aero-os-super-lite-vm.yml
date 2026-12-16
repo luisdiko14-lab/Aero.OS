@@ -1,0 +1,138 @@
+name: Test Aero OS Super Lite in QEMU VM
+on:
+  workflow_dispatch:
+    inputs:
+      iso_url:
+        description: "Direct HTTP/HTTPS URL to a bootable ISO"
+        type: string
+        required: true
+      ram_gb:
+        description: "VM RAM (maximum 12 GB)"
+        type: choice
+        required: true
+        default: "4"
+        options: ["2", "4", "6", "8", "10", "12"]
+      cpu_cores:
+        description: "VM CPU cores (maximum 4)"
+        type: choice
+        required: true
+        default: "2"
+        options: ["1", "2", "3", "4"]
+      vm_minutes:
+        description: "VM runtime (1–300 minutes)"
+        type: number
+        required: true
+        default: 30
+      firmware:
+        description: "VM firmware"
+        type: choice
+        required: true
+        default: "UEFI"
+        options: ["UEFI", "BIOS"]
+permissions:
+  contents: read
+concurrency:
+  group: aero-os-super-lite-qemu
+  cancel-in-progress: false
+jobs:
+  qemu-vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 310
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: alpine-super-lite
+      - name: Validate VM settings
+        id: settings
+        env:
+          ISO_URL: ${{ inputs.iso_url }}
+          RAM_GB: ${{ inputs.ram_gb }}
+          CPU_CORES: ${{ inputs.cpu_cores }}
+          VM_MINUTES: ${{ inputs.vm_minutes }}
+        run: |
+          set -euo pipefail
+          [[ "$ISO_URL" == https://* || "$ISO_URL" == http://* ]] || { echo "Enter a direct HTTP or HTTPS ISO URL."; exit 1; }
+          [[ "$RAM_GB" =~ ^(2|4|6|8|10|12)$ ]] || exit 1
+          [[ "$CPU_CORES" =~ ^[1-4]$ ]] || exit 1
+          [[ "$VM_MINUTES" =~ ^[0-9]+$ ]] || exit 1
+          (( VM_MINUTES >= 1 && VM_MINUTES <= 300 )) || { echo "Runtime must be 1–300 minutes."; exit 1; }
+          echo "ram_mb=$((RAM_GB * 1024))" >> "$GITHUB_OUTPUT"
+          echo "cpu_cores=$CPU_CORES" >> "$GITHUB_OUTPUT"
+          echo "vm_minutes=$VM_MINUTES" >> "$GITHUB_OUTPUT"
+      - name: Install QEMU, noVNC and tunnel dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso novnc websockify curl
+      - name: Download ISO
+        env:
+          ISO_URL: ${{ inputs.iso_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl --fail --location --retry 8 --retry-all-errors --connect-timeout 30 --max-time 1800 -o dist/super-lite.iso "$ISO_URL"
+          test -s dist/super-lite.iso
+          file dist/super-lite.iso | grep -qi 'ISO 9660'
+          sha256sum dist/super-lite.iso | tee dist/SHA256SUMS
+          xorriso -indev dist/super-lite.iso -report_el_torito plain | tee boot-catalog.txt
+      - name: Start QEMU with VNC and Cloudflare noVNC tunnel
+        env:
+          RAM_MB: ${{ steps.settings.outputs.ram_mb }}
+          CPU_CORES: ${{ steps.settings.outputs.cpu_cores }}
+          VM_MINUTES: ${{ steps.settings.outputs.vm_minutes }}
+          FIRMWARE: ${{ inputs.firmware }}
+        run: |
+          set -euo pipefail
+          QEMU=(qemu-system-x86_64 -machine accel=tcg -cpu max -m "$RAM_MB" -smp "$CPU_CORES" -boot order=d -cdrom "$GITHUB_WORKSPACE/dist/super-lite.iso" -display none -vnc 127.0.0.1:1 -serial file:qemu-serial.log -monitor none -no-reboot -no-shutdown)
+          if [[ "$FIRMWARE" == "UEFI" ]]; then
+            OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
+            test -n "$OVMF_CODE"
+            QEMU+=(-bios "$OVMF_CODE")
+          fi
+          "${QEMU[@]}" &
+          QEMU_PID=$!
+          websockify --web=/usr/share/novnc 6080 127.0.0.1:5901 > websockify.log 2>&1 &
+          WEBSOCKIFY_PID=$!
+          curl --fail --location --retry 8 --retry-all-errors --connect-timeout 30 https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
+          chmod +x cloudflared
+          ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:6080 > cloudflared.log 2>&1 &
+          CLOUDFLARED_PID=$!
+          cleanup() {
+            kill "$CLOUDFLARED_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
+            wait "$CLOUDFLARED_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          TUNNEL_URL=""
+          for attempt in $(seq 1 180); do
+            TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1 || true)"
+            [[ -n "$TUNNEL_URL" ]] && break
+            kill -0 "$CLOUDFLARED_PID" 2>/dev/null || { cat cloudflared.log; exit 1; }
+            sleep 2
+          done
+          [[ -n "$TUNNEL_URL" ]] || { cat cloudflared.log; echo "Cloudflare tunnel URL did not appear."; exit 1; }
+          echo "============================================================"
+          echo "AERO OS SUPER LITE VNC: $TUNNEL_URL/vnc.html?autoconnect=true&resize=remote"
+          echo "============================================================"
+          TOTAL_SECONDS=$((VM_MINUTES * 60))
+          ELAPSED=0
+          while (( ELAPSED < TOTAL_SECONDS )); do
+            sleep 10
+            ELAPSED=$((ELAPSED + 10))
+            kill -0 "$QEMU_PID" 2>/dev/null || { cat qemu-serial.log; echo "QEMU exited unexpectedly."; exit 1; }
+            kill -0 "$CLOUDFLARED_PID" 2>/dev/null || { cat cloudflared.log; exit 1; }
+            kill -0 "$WEBSOCKIFY_PID" 2>/dev/null || { cat websockify.log; exit 1; }
+            if (( ELAPSED % 60 == 0 )); then echo "VM running: $((ELAPSED / 60)) / $VM_MINUTES minutes."; fi
+          done
+          echo "VM stayed alive for the selected duration; graphical login is not yet proven."
+      - name: Upload VM logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aero-OS-Super-Lite-VM-logs
+          path: |
+            dist/SHA256SUMS
+            boot-catalog.txt
+            qemu-serial.log
+            cloudflared.log
+            websockify.log
+          if-no-files-found: warn
+          retention-days: 14

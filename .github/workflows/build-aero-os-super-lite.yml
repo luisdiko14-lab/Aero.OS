@@ -1,0 +1,90 @@
+name: Build Aero OS Super Lite
+on:
+  workflow_dispatch:
+  push:
+    branches: [alpine-super-lite]
+    paths: ["super-lite/**", ".github/workflows/build-aero-os-super-lite.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: aero-os-super-lite-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: alpine-super-lite
+      - name: Install QEMU and ISO tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso
+      - name: Build Alpine ISO
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker run --privileged --rm -v "$GITHUB_WORKSPACE:/work" -w /work alpine:latest sh -euc '
+            apk add --no-cache alpine-sdk alpine-conf apk-tools fakeroot syslinux xorriso mtools grub git bash coreutils squashfs-tools cmake g++ qt6-qtbase-dev
+            ALPINE_VERSION="$(cut -d. -f1,2 /etc/alpine-release)"
+            REPO_BASE="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}"
+            git clone --depth 1 https://github.com/alpinelinux/aports.git /tmp/aports
+            mkdir -p "$HOME/.mkimage"
+            cp /work/super-lite/mkimg.aero-super-lite.sh "$HOME/.mkimage/"
+            cp /work/super-lite/aero-super-lite.apkovl.sh "$HOME/.mkimage/"
+            while IFS= read -r package; do
+              case "$package" in ""|\#*) continue ;; esac
+              apk search -x "$package" >/dev/null || { echo "Alpine package unavailable: $package" >&2; exit 1; }
+            done < /work/super-lite/packages.txt
+            cmake -S /work/src/aero-shell -B /tmp/aero-build -DCMAKE_BUILD_TYPE=Release
+            cmake --build /tmp/aero-build --parallel "$(nproc)"
+            export AERO_SHELL_BINARY=/tmp/aero-build/aero-shell
+            test -s "$AERO_SHELL_BINARY"
+            /tmp/aports/scripts/mkimage.sh --tag "$ALPINE_VERSION" --outdir /work/dist --arch x86_64 --profile aero-super-lite --repository "$REPO_BASE/main" --repository "$REPO_BASE/community"
+            ISO="$(find /work/dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
+            test -n "$ISO"
+            cp "$ISO" /work/dist/Aero-OS-Super-Lite-x86_64.iso
+          '
+      - name: Verify ISO and boot entries
+        run: |
+          set -euo pipefail
+          ISO=dist/Aero-OS-Super-Lite-x86_64.iso
+          test -s "$ISO"
+          file "$ISO" | grep -qi 'ISO 9660'
+          xorriso -indev "$ISO" -report_el_torito plain | tee dist/boot-catalog.txt
+          grep -Eiq '0x00|BIOS' dist/boot-catalog.txt
+          grep -Eiq '0xef|EFI' dist/boot-catalog.txt
+          sha256sum "$ISO" > dist/SHA256SUMS
+          {
+            echo "Product: Aero OS Super Lite"
+            echo "Base: Alpine Linux"
+            echo "Package manager: apk"
+            echo "Architecture: x86_64"
+            echo "Firmware: BIOS + UEFI"
+            echo "Commit: $GITHUB_SHA"
+            echo "Built: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          } > dist/build-info.txt
+      - name: QEMU BIOS and UEFI smoke tests
+        run: bash super-lite/qemu-smoke-test.sh dist/Aero-OS-Super-Lite-x86_64.iso
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aero-OS-Super-Lite-x86_64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Publish Super Lite prerelease
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aero-os-super-lite-build-${{ github.run_number }}
+          name: Aero OS Super Lite build ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: |
+            dist/Aero-OS-Super-Lite-x86_64.iso
+            dist/SHA256SUMS
+            dist/build-info.txt
