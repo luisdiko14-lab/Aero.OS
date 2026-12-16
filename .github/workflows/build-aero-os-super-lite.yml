@@ -46,7 +46,7 @@ jobs:
             echo "Checking compiled Aero shell at /tmp/aero-build/aero-shell"
             ls -lah /tmp/aero-build
             test -s /tmp/aero-build/aero-shell
-            file /tmp/aero-build/aero-shell
+            echo "Aero shell binary exists and is non-empty."
 
             # mkimage --usermode must run unprivileged. Use Alpine's
             # built-in nobody account; do not call adduser (syntax differs
