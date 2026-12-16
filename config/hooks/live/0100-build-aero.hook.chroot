@@ -8,7 +8,7 @@ cmake --build "$BUILD" --parallel "$(nproc)"
 install -m 0755 "$BUILD/aero-shell" /usr/local/bin/aero-shell
 
 # Install executable Aero system tools.
-chmod 0755 /usr/local/bin/aero-session /usr/local/bin/aero-install-terminal \
+chmod 0755 /usr/local/bin/aero-install-terminal \
   /usr/local/bin/aero-effects /usr/local/bin/aero-update \
   /usr/local/bin/aero-recovery /usr/local/bin/aero-install /usr/local/bin/aero-install-debian /usr/local/bin/aero-effects-settings
 
