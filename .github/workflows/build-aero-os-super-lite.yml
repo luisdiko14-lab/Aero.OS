@@ -32,8 +32,11 @@ jobs:
           test -s "$GITHUB_WORKSPACE/super-lite/aero-super-lite.apkovl.sh"
           cp super-lite/mkimg.aero-super-lite.sh dist/
           cp super-lite/aero-super-lite.apkovl.sh dist/
-          docker run --privileged --rm -v "$GITHUB_WORKSPACE:/work" -w /work alpine:latest sh -euxc '
+          docker run --privileged --rm --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work" -w /work alpine:latest sh -euxc '
             apk add --no-cache alpine-sdk alpine-conf apk-tools fakeroot syslinux xorriso mtools grub git bash coreutils squashfs-tools cmake g++ qt6-qtbase-dev
+            test -d /work
+            test -d /work/src/aero-shell
+            test -d /work/super-lite
             ALPINE_VERSION="$(cut -d. -f1,2 /etc/alpine-release)"
             REPO_BASE="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}"
             git clone --depth 1 https://github.com/alpinelinux/aports.git /tmp/aports
@@ -66,8 +69,10 @@ jobs:
             test -d /tmp/aero-dist
             test -s /work/dist/mkimg.aero-super-lite.sh
             test -s /work/dist/aero-super-lite.apkovl.sh
+            test -s /work/super-lite/packages.txt
             cp /work/dist/mkimg.aero-super-lite.sh /tmp/mkimage-home/
             cp /work/dist/aero-super-lite.apkovl.sh /tmp/mkimage-home/
+            cp /work/super-lite/packages.txt /tmp/mkimage-home/packages.txt
             # The overlay refuses to produce an image unless the compiled
             # Aero desktop binary is explicitly supplied. Keep it readable
             # to the unprivileged mkimage builder and pass its path through
@@ -81,7 +86,7 @@ jobs:
             echo "TRACE: setting aports read permissions"
             chmod -R a+rX /tmp/aports
             echo "TRACE: permissions complete; starting Alpine mkimage as nobody"
-            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\"" 2>&1 | tee /tmp/aero-mkimage.log
+            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell AERO_PACKAGES_FILE=/tmp/mkimage-home/packages.txt /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\"" 2>&1 | tee /tmp/aero-mkimage.log
             echo "Alpine mkimage finished; output directory:"
             ls -lah /tmp/aero-dist
             ISO="$(find /tmp/aero-dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
