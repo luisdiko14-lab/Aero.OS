@@ -9,5 +9,5 @@ profile_aero_super_lite() {
   output_format="iso"
   modloop_sign=no
   apkovl="aero-super-lite.apkovl.sh"
-  apks="$apks $(tr '\n' ' ' < /work/super-lite/packages.txt)"
+  apks="$apks $(tr '\n' ' ' < "${AERO_PACKAGES_FILE:-/work/super-lite/packages.txt}")"
 }
