@@ -20,6 +20,7 @@ jobs:
       - name: Install QEMU and ISO tools
         run: |
           set -euo pipefail
+          sudo -i
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso
       - name: Validate Super Lite source
@@ -27,6 +28,7 @@ jobs:
       - name: Build Alpine ISO
         run: |
           set -euo pipefail
+          sudo -i
           mkdir -p dist
           docker run --privileged --rm -v "$GITHUB_WORKSPACE:/work" -w /work alpine:latest sh -euc '
             apk add --no-cache alpine-sdk alpine-conf apk-tools fakeroot syslinux xorriso mtools grub git bash coreutils squashfs-tools cmake g++ qt6-qtbase-dev
