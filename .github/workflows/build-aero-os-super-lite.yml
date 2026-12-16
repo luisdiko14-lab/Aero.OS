@@ -41,15 +41,15 @@ jobs:
             cmake --build /tmp/aero-build --parallel "$(nproc)"
             test -s /tmp/aero-build/aero-shell
 
-            # mkimage's --usermode is deliberately run as an unprivileged
-            # builder. Package installation and compilation above remain root.
-            adduser -D -h /home/builder builder
-            mkdir -p /home/builder/.mkimage
-            cp /work/super-lite/mkimg.aero-super-lite.sh /home/builder/.mkimage/
-            cp /work/super-lite/aero-super-lite.apkovl.sh /home/builder/.mkimage/
-            chown -R builder:builder /tmp/aports /work/dist /home/builder
-            su builder -s /bin/sh -c "HOME=/home/builder /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /work/dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\""
-            ISO="$(find /work/dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
+            # mkimage --usermode must run unprivileged. Use Alpine's
+            # built-in nobody account; do not call adduser (syntax differs
+            # across distributions and can accidentally run on the host).
+            mkdir -p /tmp/mkimage-home /tmp/aero-dist
+            cp /work/super-lite/mkimg.aero-super-lite.sh /tmp/mkimage-home/
+            cp /work/super-lite/aero-super-lite.apkovl.sh /tmp/mkimage-home/
+            chown -R nobody:nobody /tmp/aports /tmp/aero-dist /tmp/mkimage-home
+            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\""
+            ISO="$(find /tmp/aero-dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
             test -n "$ISO"
             cp "$ISO" /work/dist/Aero-OS-Super-Lite-x86_64.iso
           '
