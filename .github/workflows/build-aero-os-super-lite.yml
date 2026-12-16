@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          docker run --privileged --rm -v "$GITHUB_WORKSPACE:/work" -w /work alpine:latest sh -euc '
+          docker run --privileged --rm -v "$GITHUB_WORKSPACE:/work" -v "$GITHUB_WORKSPACE/super-lite:/super-lite:ro" -w /work alpine:latest sh -euc '
             apk add --no-cache alpine-sdk alpine-conf apk-tools fakeroot syslinux xorriso mtools grub git bash coreutils squashfs-tools cmake g++ qt6-qtbase-dev
             ALPINE_VERSION="$(cut -d. -f1,2 /etc/alpine-release)"
             REPO_BASE="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}"
@@ -45,8 +45,9 @@ jobs:
             # built-in nobody account; do not call adduser (syntax differs
             # across distributions and can accidentally run on the host).
             mkdir -p /tmp/mkimage-home /tmp/aero-dist
-            cp /work/super-lite/mkimg.aero-super-lite.sh /tmp/mkimage-home/
-            cp /work/super-lite/aero-super-lite.apkovl.sh /tmp/mkimage-home/
+            test -s /super-lite/mkimg.aero-super-lite.sh || { echo "Missing mounted mkimage profile at /super-lite" >&2; ls -la /super-lite >&2; exit 1; }
+            cp /super-lite/mkimg.aero-super-lite.sh /tmp/mkimage-home/
+            cp /super-lite/aero-super-lite.apkovl.sh /tmp/mkimage-home/
             chown -R nobody:nobody /tmp/aports /tmp/aero-dist /tmp/mkimage-home
             su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\""
             ISO="$(find /tmp/aero-dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
