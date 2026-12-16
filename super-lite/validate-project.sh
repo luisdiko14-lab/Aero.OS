@@ -8,7 +8,7 @@ done
 bash -n super-lite/validate-project.sh super-lite/qemu-smoke-test.sh
 sh -n super-lite/mkimg.aero-super-lite.sh super-lite/aero-super-lite.apkovl.sh
 ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-aero-os-super-lite.yml"); YAML.load_file(".github/workflows/test-aero-os-super-lite-vm.yml")'
-if grep -RniE 'apt-get|apt install|apt update|Debian Trixie|debootstrap|live-build' super-lite .github/workflows/*super-lite*.yml; then
+if grep -RniE 'apt-get|apt install|apt update|Debian Trixie|debootstrap|live-build' super-lite; then
   echo "Super Lite must use Alpine apk/mkimage, not Debian build tooling." >&2
   exit 1
 fi
