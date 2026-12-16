@@ -30,11 +30,9 @@ jobs:
           mkdir -p dist
           test -s "$GITHUB_WORKSPACE/super-lite/mkimg.aero-super-lite.sh"
           test -s "$GITHUB_WORKSPACE/super-lite/aero-super-lite.apkovl.sh"
-          docker run --privileged --rm \
-            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work" \
-            --mount "type=bind,src=$GITHUB_WORKSPACE/super-lite/mkimg.aero-super-lite.sh,dst=/mkimg.aero-super-lite.sh,readonly" \
-            --mount "type=bind,src=$GITHUB_WORKSPACE/super-lite/aero-super-lite.apkovl.sh,dst=/aero-super-lite.apkovl.sh,readonly" \
-            -w /work alpine:latest sh -euc '
+          cp super-lite/mkimg.aero-super-lite.sh dist/
+          cp super-lite/aero-super-lite.apkovl.sh dist/
+          docker run --privileged --rm -v "$GITHUB_WORKSPACE:/work" -w /work alpine:latest sh -euc '
             apk add --no-cache alpine-sdk alpine-conf apk-tools fakeroot syslinux xorriso mtools grub git bash coreutils squashfs-tools cmake g++ qt6-qtbase-dev
             ALPINE_VERSION="$(cut -d. -f1,2 /etc/alpine-release)"
             REPO_BASE="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}"
@@ -51,10 +49,10 @@ jobs:
             # built-in nobody account; do not call adduser (syntax differs
             # across distributions and can accidentally run on the host).
             mkdir -p /tmp/mkimage-home /tmp/aero-dist
-            test -s /mkimg.aero-super-lite.sh
-            test -s /aero-super-lite.apkovl.sh
-            cp /mkimg.aero-super-lite.sh /tmp/mkimage-home/
-            cp /aero-super-lite.apkovl.sh /tmp/mkimage-home/
+            test -s /work/dist/mkimg.aero-super-lite.sh
+            test -s /work/dist/aero-super-lite.apkovl.sh
+            cp /work/dist/mkimg.aero-super-lite.sh /tmp/mkimage-home/
+            cp /work/dist/aero-super-lite.apkovl.sh /tmp/mkimage-home/
             chown -R nobody:nobody /tmp/aports /tmp/aero-dist /tmp/mkimage-home
             su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\""
             ISO="$(find /tmp/aero-dist -maxdepth 1 -type f -name "*.iso" -print -quit)"
