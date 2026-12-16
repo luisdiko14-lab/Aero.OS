@@ -61,7 +61,11 @@ jobs:
             # to the unprivileged mkimage builder and pass its path through
             # su's environment (su otherwise drops caller environment).
             install -D -m 0755 /tmp/aero-build/aero-shell /tmp/mkimage-home/aero-shell
-            chown -R nobody:nobody /tmp/aports /tmp/aero-dist /tmp/mkimage-home
+            # The aports checkout is read-only input; recursively chowning its 24k+ files is
+            # unnecessary and can stall/fail the runner. Only give the builder ownership
+            # of its writable output and HOME directories.
+            chown -R nobody:nobody /tmp/aero-dist /tmp/mkimage-home
+            chmod -R a+rX /tmp/aports
             echo "Starting Alpine mkimage as nobody"
             su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\"" 2>&1 | tee /tmp/aero-mkimage.log
             echo "Alpine mkimage finished; output directory:"
