@@ -22,6 +22,8 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso
+      - name: Validate Super Lite source
+        run: bash super-lite/validate-project.sh
       - name: Build Alpine ISO
         run: |
           set -euo pipefail
