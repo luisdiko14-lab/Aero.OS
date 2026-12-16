@@ -88,7 +88,9 @@ jobs:
             chmod -R a+rX /tmp/aports
             # mkimage signs the package index, so the builder needs a key.
             su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home abuild-keygen -a -n"
-            cp /tmp/mkimage-home/.abuild/*.rsa.pub /etc/apk/keys/
+            PUBKEY="$(find /tmp/mkimage-home/.config/abuild /tmp/mkimage-home/.abuild -type f -name '*.rsa.pub' -print -quit 2>/dev/null)"
+            test -n "$PUBKEY"
+            install -D -m 0644 "$PUBKEY" "/etc/apk/keys/$(basename "$PUBKEY")"
             # Fail here if mkimage fails, not after tee.
             set -o pipefail
             echo "TRACE: permissions complete; starting Alpine mkimage as nobody"
