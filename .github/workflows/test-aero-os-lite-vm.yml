@@ -1,0 +1,173 @@
+name: Test Aero OS Lite in QEMU VM
+
+on:
+  workflow_dispatch:
+    inputs:
+      ram_gb:
+        description: "VM RAM (maximum 12 GB)"
+        type: choice
+        required: true
+        default: "4"
+        options:
+          - "2"
+          - "4"
+          - "6"
+          - "8"
+          - "10"
+          - "12"
+      cpu_cores:
+        description: "VM CPU cores (maximum 4)"
+        type: choice
+        required: true
+        default: "2"
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+      vm_minutes:
+        description: "How long to keep the VM running (1–300 minutes)"
+        type: number
+        required: true
+        default: 30
+      firmware:
+        description: "VM firmware"
+        type: choice
+        required: true
+        default: "UEFI"
+        options:
+          - "UEFI"
+          - "BIOS"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: aero-os-lite-qemu-manual
+  cancel-in-progress: false
+
+jobs:
+  qemu-vm:
+    name: Boot Aero OS Lite in QEMU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 310
+    steps:
+      - name: Validate dispatch settings
+        id: settings
+        env:
+          RAM_GB: ${{ inputs.ram_gb }}
+          CPU_CORES: ${{ inputs.cpu_cores }}
+          VM_MINUTES: ${{ inputs.vm_minutes }}
+        run: |
+          set -euo pipefail
+          [[ "$RAM_GB" =~ ^(2|4|6|8|10|12)$ ]] || { echo "RAM must be 2–12 GB."; exit 1; }
+          [[ "$CPU_CORES" =~ ^[1-4]$ ]] || { echo "CPU cores must be 1–4."; exit 1; }
+          [[ "$VM_MINUTES" =~ ^[0-9]+$ ]] || { echo "VM minutes must be a whole number."; exit 1; }
+          (( VM_MINUTES >= 1 && VM_MINUTES <= 300 )) || { echo "VM duration must be 1–300 minutes."; exit 1; }
+          echo "ram_mb=$((RAM_GB * 1024))" >> "$GITHUB_OUTPUT"
+          echo "cpu_cores=$CPU_CORES" >> "$GITHUB_OUTPUT"
+          echo "vm_minutes=$VM_MINUTES" >> "$GITHUB_OUTPUT"
+          echo "Selected VM: ${RAM_GB} GB RAM, ${CPU_CORES} CPU cores, ${VM_MINUTES} minutes, ${{ inputs.firmware }}."
+
+      - name: Install QEMU and UEFI firmware
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso
+
+      - name: Download latest successful Aero OS ISO artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          RUN_ID="$(gh run list --repo "$GH_REPO" --workflow build-aero-os-lite.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [[ -z "$RUN_ID" || "$RUN_ID" == "null" ]]; then
+            echo "No successful Aero OS Lite build was found. Run the Build Aero OS Lite workflow first."
+            exit 1
+          fi
+          echo "Using successful build run: $RUN_ID"
+          mkdir -p dist
+          gh run download "$RUN_ID" --repo "$GH_REPO" --name Aero-OS-Lite-amd64 --dir dist
+          test -s dist/Aero-OS-Lite-amd64.iso
+          sha256sum -c dist/SHA256SUMS
+
+      - name: Verify ISO boot catalog
+        run: |
+          set -euo pipefail
+          xorriso -indev dist/Aero-OS-Lite-amd64.iso -report_el_torito plain | tee boot-catalog.txt
+          grep -Eiq '0x00|BIOS' boot-catalog.txt
+          grep -Eiq '0xef|EFI' boot-catalog.txt
+
+      - name: Boot VM for selected duration
+        env:
+          RAM_MB: ${{ steps.settings.outputs.ram_mb }}
+          CPU_CORES: ${{ steps.settings.outputs.cpu_cores }}
+          VM_MINUTES: ${{ steps.settings.outputs.vm_minutes }}
+          FIRMWARE: ${{ inputs.firmware }}
+        run: |
+          set -euo pipefail
+          ISO="$GITHUB_WORKSPACE/dist/Aero-OS-Lite-amd64.iso"
+          LOG="$GITHUB_WORKSPACE/qemu-serial.log"
+          QEMU=(qemu-system-x86_64
+            -machine accel=tcg
+            -cpu max
+            -m "$RAM_MB"
+            -smp "$CPU_CORES"
+            -boot order=d
+            -cdrom "$ISO"
+            -display none
+            -serial "file:$LOG"
+            -monitor none
+            -no-reboot
+            -no-shutdown)
+          if [[ "$FIRMWARE" == "UEFI" ]]; then
+            OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
+            test -n "$OVMF_CODE"
+            QEMU+=(-bios "$OVMF_CODE")
+          fi
+
+          echo "Starting $FIRMWARE VM: $((RAM_MB / 1024)) GB RAM, $CPU_CORES cores, $VM_MINUTES minutes."
+          "${QEMU[@]}" &
+          QEMU_PID=$!
+          cleanup() {
+            kill "$QEMU_PID" 2>/dev/null || true
+            wait "$QEMU_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          TOTAL_SECONDS=$((VM_MINUTES * 60))
+          ELAPSED=0
+          while (( ELAPSED < TOTAL_SECONDS )); do
+            sleep 10
+            ELAPSED=$((ELAPSED + 10))
+            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+              echo "QEMU exited unexpectedly after $ELAPSED seconds."
+              cat "$LOG" 2>/dev/null || true
+              exit 1
+            fi
+            if grep -Eqi 'could not load|failed to open|No bootable device|Boot failed' "$LOG" 2>/dev/null; then
+              cat "$LOG"
+              echo "QEMU reported a boot or media error."
+              exit 1
+            fi
+            if (( ELAPSED % 60 == 0 )); then
+              echo "VM still running: $((ELAPSED / 60)) / $VM_MINUTES minutes."
+            fi
+          done
+
+          echo "VM remained running for the full selected duration."
+          echo "This confirms the VM process remained alive; it does not prove successful graphical login or full desktop functionality."
+          cat "$LOG" 2>/dev/null || true
+
+      - name: Upload VM test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aero-OS-Lite-QEMU-test-logs
+          path: |
+            qemu-serial.log
+            boot-catalog.txt
+          if-no-files-found: warn
+          retention-days: 14
