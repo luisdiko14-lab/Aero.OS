@@ -52,7 +52,18 @@ jobs:
             # built-in nobody account; do not call adduser (syntax differs
             # across distributions and can accidentally run on the host).
             echo "TRACE: preparing mkimage directories"
-            mkdir -p /tmp/mkimage-home /tmp/aero-dist
+            echo "TRACE: identity and filesystem state"
+            id
+            df -h / /tmp /work || true
+            ls -ld /tmp /work || true
+            if ! mkdir -pv /tmp/mkimage-home /tmp/aero-dist; then
+              echo "ERROR: cannot create mkimage working directories" >&2
+              df -ih / /tmp /work || true
+              ls -lah /tmp || true
+              exit 1
+            fi
+            test -d /tmp/mkimage-home
+            test -d /tmp/aero-dist
             test -s /work/dist/mkimg.aero-super-lite.sh
             test -s /work/dist/aero-super-lite.apkovl.sh
             cp /work/dist/mkimg.aero-super-lite.sh /tmp/mkimage-home/
