@@ -10,8 +10,7 @@ sh -n super-lite/mkimg.aero-super-lite.sh super-lite/aero-super-lite.apkovl.sh
 ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-aero-os-super-lite.yml"); YAML.load_file(".github/workflows/test-aero-os-super-lite-vm.yml")'
 # Check only the actual Alpine build inputs. Do not scan this validator itself,
 # because its rejection-pattern text would otherwise match itself.
-if grep -nEi 'apt-get|apt install|apt update|Debian Trixie|debootstrap|live-build' \\
-  super-lite/packages.txt super-lite/mkimg.aero-super-lite.sh super-lite/aero-super-lite.apkovl.sh; then
+if grep -nEi 'apt-get|apt install|apt update|Debian Trixie|debootstrap|live-build' -- super-lite/packages.txt super-lite/mkimg.aero-super-lite.sh super-lite/aero-super-lite.apkovl.sh; then
   echo "Super Lite must use Alpine apk/mkimage, not Debian build tooling." >&2
   exit 1
 fi
