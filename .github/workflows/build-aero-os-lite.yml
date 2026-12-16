@@ -94,7 +94,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           set -euo pipefail
-          ISO="$(find . -maxdepth 3 -type f -iname '*.iso' -not -path './dist/*' -print -quit)"
+          ISO="$(sudo find . -maxdepth 3 -type f -iname '*.iso' -not -path './dist/*' -print -quit)"
           test -n "$ISO"
           install -D "$ISO" dist/Aero-OS-Lite-amd64.iso
           test -s dist/Aero-OS-Lite-amd64.iso
