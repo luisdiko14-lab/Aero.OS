@@ -27,7 +27,7 @@ Open **Actions → Build Aero OS Ultra Lite → Run workflow** on the `alpine-su
 
 ## Interactive VM testing
 
-Open **Actions → Test Aero OS Super Lite in QEMU VM → Run workflow**. Supply a direct ISO URL and choose RAM (2–12 GB), CPU (1–4 cores), runtime (1–300 minutes) and BIOS/UEFI. It starts QEMU with VNC, exposes noVNC through a Cloudflare Quick Tunnel and prints the browser URL in the Actions log.
+Open **Actions → Test Aero OS Super Lite in QEMU VM → Run workflow**. Supply a direct ISO URL and choose RAM (2–12 GB), CPU (1–4 cores), runtime (1–300 minutes) and BIOS/UEFI. It starts QEMU with VNC, exposes noVNC through a tunnl.gg tunnel and prints the browser URL in the Actions log.
 
 ## Package management
 

@@ -62,7 +62,7 @@ jobs:
       - name: Install QEMU, noVNC and tunnel dependencies
         run: |
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso novnc websockify curl
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso novnc websockify curl openssh-client
       - name: Download ISO
         env:
           ISO_URL: ${{ inputs.iso_url }}
@@ -74,7 +74,7 @@ jobs:
           file dist/super-lite.iso | grep -qi 'ISO 9660'
           sha256sum dist/super-lite.iso | tee dist/SHA256SUMS
           xorriso -indev dist/super-lite.iso -report_el_torito plain | tee boot-catalog.txt
-      - name: Start QEMU with VNC and Cloudflare noVNC tunnel
+      - name: Start QEMU with VNC and tunnl.gg noVNC tunnel
         env:
           RAM_MB: ${{ steps.settings.outputs.ram_mb }}
           CPU_CORES: ${{ steps.settings.outputs.cpu_cores }}
@@ -93,23 +93,22 @@ jobs:
           QEMU_PID=$!
           websockify --web=/usr/share/novnc 6080 127.0.0.1:5901 > websockify.log 2>&1 &
           WEBSOCKIFY_PID=$!
-          curl --fail --location --retry 8 --retry-all-errors --connect-timeout 30 https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
-          chmod +x cloudflared
-          ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:6080 > cloudflared.log 2>&1 &
-          CLOUDFLARED_PID=$!
+          ssh -n -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 \
+            -o ExitOnForwardFailure=yes -R 80:127.0.0.1:6080 proxy.tunnl.gg output=json > tunnl.log 2>&1 &
+          TUNNEL_PID=$!
           cleanup() {
-            kill "$CLOUDFLARED_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
-            wait "$CLOUDFLARED_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
+            kill "$TUNNEL_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
+            wait "$TUNNEL_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
           }
           trap cleanup EXIT
           TUNNEL_URL=""
           for attempt in $(seq 1 180); do
-            TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1 || true)"
+            TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.tunnl\.gg' tunnl.log | head -n 1 || true)"
             [[ -n "$TUNNEL_URL" ]] && break
-            kill -0 "$CLOUDFLARED_PID" 2>/dev/null || { cat cloudflared.log; exit 1; }
+            kill -0 "$TUNNEL_PID" 2>/dev/null || { cat tunnl.log; exit 1; }
             sleep 2
           done
-          [[ -n "$TUNNEL_URL" ]] || { cat cloudflared.log; echo "Cloudflare tunnel URL did not appear."; exit 1; }
+          [[ -n "$TUNNEL_URL" ]] || { cat tunnl.log; echo "tunnl.gg tunnel URL did not appear."; exit 1; }
           echo "============================================================"
           echo "AERO OS SUPER LITE VNC: $TUNNEL_URL/vnc.html?autoconnect=true&resize=remote"
           echo "============================================================"
@@ -119,7 +118,7 @@ jobs:
             sleep 10
             ELAPSED=$((ELAPSED + 10))
             kill -0 "$QEMU_PID" 2>/dev/null || { cat qemu-serial.log; echo "QEMU exited unexpectedly."; exit 1; }
-            kill -0 "$CLOUDFLARED_PID" 2>/dev/null || { cat cloudflared.log; exit 1; }
+            kill -0 "$TUNNEL_PID" 2>/dev/null || { cat tunnl.log; exit 1; }
             kill -0 "$WEBSOCKIFY_PID" 2>/dev/null || { cat websockify.log; exit 1; }
             if (( ELAPSED % 60 == 0 )); then echo "VM running: $((ELAPSED / 60)) / $VM_MINUTES minutes."; fi
           done
@@ -133,7 +132,7 @@ jobs:
             dist/SHA256SUMS
             boot-catalog.txt
             qemu-serial.log
-            cloudflared.log
+            tunnl.log
             websockify.log
           if-no-files-found: warn
           retention-days: 14
