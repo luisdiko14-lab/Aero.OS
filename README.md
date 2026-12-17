@@ -21,7 +21,7 @@ Open **Actions → Build Aero OS Super Lite → Run workflow** on the `alpine-su
 
 ## Aero OS Ultra Lite
 
-**Aero OS Ultra Lite** is built from source with Buildroot. Its target image contains a Buildroot-built Linux kernel, musl toolchain, BusyBox userspace, Xorg, Openbox and the Aero Qt shell; it does not use an Alpine or Debian root filesystem. Buildroot is only the cross-build system. The live root filesystem is a compressed initramfs inside a BIOS/UEFI ISO.
+**Aero OS Ultra Lite** uses TinyCore Linux x86_64 (CorePure64) as its base. Its live image starts the TinyCore kernel and initramfs, with Aero's Openbox session and Qt shell added as a remastered overlay. It is distributed as a BIOS/UEFI ISO and keeps BusyBox, TinyCore package tools and a compact userspace.
 
 Open **Actions → Build Aero OS Ultra Lite → Run workflow** on the `alpine-super-lite` branch to build the ISO and run BIOS/UEFI QEMU smoke tests. The Aero launcher hides applications that are not installed in this minimal image.
 

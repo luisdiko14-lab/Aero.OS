@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUTPUT="${1:-$ROOT/dist/Aero-OS-Ultra-Lite-x86_64.iso}"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+TINYCORE_URL="https://tinycorelinux.net/16.x/x86_64/release/CorePure64-16.1.iso"
+TINYCORE_ISO="$WORK/CorePure64-16.1.iso"
+ISO_ROOT="$WORK/iso-root"
+INITRAMFS_ROOT="$WORK/initramfs-root"
+
+mkdir -p "$ISO_ROOT" "$INITRAMFS_ROOT" "$(dirname "$OUTPUT")"
+wget -q --show-progress "$TINYCORE_URL" -O "$TINYCORE_ISO"
+xorriso -osirrox on -indev "$TINYCORE_ISO" -extract / "$ISO_ROOT"
+
+for initrd in \
+  "$ISO_ROOT/boot/corepure64.gz" \
+  "$ISO_ROOT/boot/core.gz" \
+  "$ISO_ROOT/cde/corepure64.gz" \
+  "$ISO_ROOT/cde/core.gz"; do
+  if [[ -s "$initrd" ]]; then
+    INITRD="$initrd"
+    break
+  fi
+done
+for kernel in \
+  "$ISO_ROOT/boot/vmlinuz64" \
+  "$ISO_ROOT/boot/vmlinuz"; do
+  if [[ -s "$kernel" ]]; then
+    KERNEL="$kernel"
+    break
+  fi
+done
+
+if [[ -z "${INITRD:-}" || -z "${KERNEL:-}" ]]; then
+  echo "CorePure64 ISO layout was not recognized." >&2
+  exit 1
+fi
+
+cd "$INITRAMFS_ROOT"
+zcat "$INITRD" | cpio -idm --quiet
+cp -a "$ROOT/ultra-lite/rootfs-overlay/." "$INITRAMFS_ROOT/"
+find . -print0 | cpio --null -o --format=newc --quiet | gzip -9 > "$WORK/aero-corepure64.gz"
+cp "$WORK/aero-corepure64.gz" "$INITRD"
+cp "$ROOT/ultra-lite/boot/grub/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
+
+grub-mkrescue -o "$OUTPUT" "$ISO_ROOT"
+test -s "$OUTPUT"
+echo "Created TinyCore Ultra Lite ISO: $OUTPUT"

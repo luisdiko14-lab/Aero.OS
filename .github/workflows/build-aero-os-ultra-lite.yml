@@ -21,38 +21,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: alpine-super-lite
-      - name: Install Buildroot and ISO host dependencies
+      - name: Install TinyCore remaster dependencies
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            bc build-essential bison cpio file flex gawk git libelf-dev libncurses-dev \
-            libssl-dev mtools pkg-config python3 rsync unzip wget xorriso \
-            grub-common grub-pc-bin grub-efi-amd64-bin qemu-system-x86 ovmf
+            cpio file wget xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
+            qemu-system-x86 ovmf
       - name: Validate Ultra Lite source
         run: bash ultra-lite/validate-project.sh
-      - name: Build source-based root filesystem
+      - name: Build Aero overlay on CorePure64 TinyCore
         run: |
           set -euo pipefail
-          BUILDROOT="$RUNNER_TEMP/buildroot"
-          OUTPUT="$RUNNER_TEMP/aero-ultra-output"
-          CONFIG="$RUNNER_TEMP/aero-ultra-defconfig"
-          git clone --depth 1 --branch 2026.08.x https://github.com/buildroot/buildroot.git "$BUILDROOT"
-          sed "s|@AERO_ULTRA_DIR@|$GITHUB_WORKSPACE/ultra-lite|g" ultra-lite/aero_ultra_lite_defconfig > "$CONFIG"
-          make -C "$BUILDROOT" O="$OUTPUT" BR2_EXTERNAL="$GITHUB_WORKSPACE/ultra-lite" BR2_DEFCONFIG="$CONFIG" defconfig
-          make -C "$BUILDROOT" O="$OUTPUT" BR2_EXTERNAL="$GITHUB_WORKSPACE/ultra-lite" -j"$(nproc)"
-          test -s "$OUTPUT/images/bzImage"
-          test -s "$OUTPUT/images/rootfs.cpio.gz"
-          mkdir -p dist
-          printf '%s\n' "$OUTPUT" > "$RUNNER_TEMP/aero-ultra-output-path"
+          bash ultra-lite/build-tinycore.sh "$RUNNER_TEMP/aero-ultra-tinycore.iso"
+          printf '%s\n' "$RUNNER_TEMP/aero-ultra-tinycore.iso" > "$RUNNER_TEMP/aero-ultra-iso"
       - name: Assemble BIOS and UEFI ISO
         run: |
           set -euo pipefail
-          OUTPUT="$(cat "$RUNNER_TEMP/aero-ultra-output-path")"
-          ISO_ROOT="$RUNNER_TEMP/aero-ultra-iso"
+          TINYCORE_ISO="$(cat "$RUNNER_TEMP/aero-ultra-iso")"
+          ISO_ROOT="$RUNNER_TEMP/aero-ultra-iso-root"
           mkdir -p "$ISO_ROOT/boot/grub" dist
-          cp "$OUTPUT/images/bzImage" "$ISO_ROOT/boot/bzImage"
-          cp "$OUTPUT/images/rootfs.cpio.gz" "$ISO_ROOT/boot/rootfs.cpio.gz"
+          xorriso -osirrox on -indev "$TINYCORE_ISO" -extract / "$ISO_ROOT"
           cp ultra-lite/boot/grub/grub.cfg "$ISO_ROOT/boot/grub/grub.cfg"
           grub-mkrescue -o dist/Aero-OS-Ultra-Lite-x86_64.iso "$ISO_ROOT"
           file dist/Aero-OS-Ultra-Lite-x86_64.iso | grep -qi 'ISO 9660'
@@ -62,7 +51,7 @@ jobs:
           sha256sum dist/Aero-OS-Ultra-Lite-x86_64.iso > dist/SHA256SUMS
           {
             echo "Product: Aero OS Ultra Lite"
-            echo "Base: Buildroot-built Linux, musl, and BusyBox; no distro root filesystem"
+            echo "Base: TinyCore Linux x86_64 (CorePure64)"
             echo "Architecture: x86_64"
             echo "Firmware: BIOS + UEFI"
             echo "Commit: $GITHUB_SHA"
