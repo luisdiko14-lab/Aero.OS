@@ -47,16 +47,16 @@ if [[ -z "${INITRD:-}" || -z "${KERNEL:-}" ]]; then
 fi
 
 cd "$INITRAMFS_ROOT"
-# libarchive extracts regular files without requiring host privileges for device nodes.
-zcat "$INITRD" | bsdtar --no-same-owner --no-same-permissions --exclude='dev/*' \
+# Run privileged initramfs operations as root so setuid binaries and device metadata are preserved.
+zcat "$INITRD" | sudo bsdtar --exclude='dev/*' --exclude='dev' \
   -xf - -C "$INITRAMFS_ROOT"
-mkdir -p "$INITRAMFS_ROOT/dev"
-cp -a "$ROOT/ultra-lite/rootfs-overlay/." "$INITRAMFS_ROOT/"
-bsdtar --format=newc -cf "$WORK/aero-corepure64.cpio" -C "$INITRAMFS_ROOT" .
-gzip -9 -c "$WORK/aero-corepure64.cpio" > "$WORK/aero-corepure64.gz"
-chmod u+w "$INITRD"
-cp "$WORK/aero-corepure64.gz" "$INITRD"
-cp "$ROOT/ultra-lite/boot/grub/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
+sudo mkdir -p "$INITRAMFS_ROOT/dev"
+sudo cp -a "$ROOT/ultra-lite/rootfs-overlay/." "$INITRAMFS_ROOT/"
+sudo bsdtar --format=newc -cf "$WORK/aero-corepure64.cpio" -C "$INITRAMFS_ROOT" .
+sudo gzip -9 -c "$WORK/aero-corepure64.cpio" > "$WORK/aero-corepure64.gz"
+sudo chmod u+w "$INITRD"
+sudo cp "$WORK/aero-corepure64.gz" "$INITRD"
+sudo cp "$ROOT/ultra-lite/boot/grub/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
 
 grub-mkrescue -o "$OUTPUT" "$ISO_ROOT"
 test -s "$OUTPUT"
