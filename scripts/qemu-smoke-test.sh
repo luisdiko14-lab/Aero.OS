@@ -42,7 +42,9 @@ run_smoke() {
 # Legacy BIOS boot path.
 run_smoke "BIOS"
 # UEFI boot path using the OVMF firmware installed by the workflow.
-OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
-test -n "$OVMF_CODE"
-run_smoke "UEFI" -bios "$OVMF_CODE"
+# Split 4M firmware must be attached as pflash; -bios cannot load it.
+OVMF_VARS="$(mktemp)"
+cp /usr/share/OVMF/OVMF_VARS_4M.fd "$OVMF_VARS"
+run_smoke "UEFI" -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "if=pflash,format=raw,file=$OVMF_VARS"
+rm -f "$OVMF_VARS"
 echo "Both firmware smoke tests passed. This is not a substitute for visual login or installer testing."

@@ -18,6 +18,14 @@ run_test() {
 }
 run_test BIOS
 
+# Split 4M firmware must be attached as pflash; -bios cannot load it.
+OVMF_VARS="$(mktemp)"
+cp /usr/share/OVMF/OVMF_VARS_4M.fd "$OVMF_VARS"
+run_test UEFI -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "if=pflash,format=raw,file=$OVMF_VARS"
+rm -f "$OVMF_VARS"
+echo "BIOS and UEFI smoke tests passed; this does not validate visual desktop login."
+
+
 OVMF_CODE=""
 OVMF_VARS=""
 for candidate in \
@@ -57,3 +65,4 @@ else
 fi
 
 echo "QEMU smoke tests complete; this does not validate visual desktop login."
+

@@ -84,9 +84,10 @@ jobs:
           set -euo pipefail
           QEMU=(qemu-system-x86_64 -machine accel=tcg -cpu max -m "$RAM_MB" -smp "$CPU_CORES" -boot order=d -cdrom "$GITHUB_WORKSPACE/dist/super-lite.iso" -display none -vnc 127.0.0.1:1 -serial file:qemu-serial.log -monitor none -no-reboot -no-shutdown)
           if [[ "$FIRMWARE" == "UEFI" ]]; then
-            OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
-            test -n "$OVMF_CODE"
-            QEMU+=(-bios "$OVMF_CODE")
+            # Split 4M firmware must be attached as pflash; -bios cannot load it.
+            OVMF_VARS="$RUNNER_TEMP/OVMF_VARS.fd"
+            cp /usr/share/OVMF/OVMF_VARS_4M.fd "$OVMF_VARS"
+            QEMU+=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "if=pflash,format=raw,file=$OVMF_VARS")
           fi
           "${QEMU[@]}" &
           QEMU_PID=$!

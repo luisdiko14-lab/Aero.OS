@@ -129,9 +129,10 @@ jobs:
             -no-reboot
             -no-shutdown)
           if [[ "$FIRMWARE" == "UEFI" ]]; then
-            OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
-            test -n "$OVMF_CODE"
-            QEMU+=(-bios "$OVMF_CODE")
+            # Split 4M firmware must be attached as pflash; -bios cannot load it.
+            OVMF_VARS="$RUNNER_TEMP/OVMF_VARS.fd"
+            cp /usr/share/OVMF/OVMF_VARS_4M.fd "$OVMF_VARS"
+            QEMU+=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "if=pflash,format=raw,file=$OVMF_VARS")
           fi
 
           echo "Starting $FIRMWARE VM: $((RAM_MB / 1024)) GB RAM, $CPU_CORES cores, $VM_MINUTES minutes."
@@ -144,8 +145,8 @@ jobs:
           websockify --web="$NOVNC_ROOT" 6080 127.0.0.1:5901 > websockify.log 2>&1 &
           WEBSOCKIFY_PID=$!
 
-          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \\
-            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \\
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
             --output cloudflared
           chmod +x cloudflared
           ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:6080 > cloudflared.log 2>&1 &
@@ -160,7 +161,7 @@ jobs:
           echo "Waiting for the Cloudflare Quick Tunnel URL..."
           TUNNEL_URL=""
           for attempt in $(seq 1 150); do
-            TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\\.trycloudflare\\.com' cloudflared.log | head -n 1 || true)"
+            TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1 || true)"
             if [[ -n "$TUNNEL_URL" ]]; then break; fi
             if ! kill -0 "$CLOUDFLARED_PID" 2>/dev/null; then
               cat cloudflared.log
