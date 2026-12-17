@@ -47,9 +47,8 @@ if [[ -z "${INITRD:-}" || -z "${KERNEL:-}" ]]; then
 fi
 
 cd "$INITRAMFS_ROOT"
-# Device nodes in the source initramfs require privileges unavailable in GitHub Actions.
-# Continue with the regular filesystem; devtmpfs can create runtime nodes at boot.
-zcat "$INITRD" | cpio -idm --quiet 2>/tmp/aero-cpio-extract.log || true
+# bsdtar drops owner IDs and privileged file modes, avoiding setuid/mknod failures in CI.
+bsdtar --no-same-owner --no-same-permissions -xf "$INITRD" -C "$INITRAMFS_ROOT"
 cp -a "$ROOT/ultra-lite/rootfs-overlay/." "$INITRAMFS_ROOT/"
 find . -print0 | cpio --null -o --format=newc --quiet | gzip -9 > "$WORK/aero-corepure64.gz"
 chmod u+w "$INITRD"

@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            cpio curl file wget xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
+            cpio curl file libarchive-tools wget xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
             qemu-system-x86 ovmf
       - name: Validate Ultra Lite source
         run: bash ultra-lite/validate-project.sh
