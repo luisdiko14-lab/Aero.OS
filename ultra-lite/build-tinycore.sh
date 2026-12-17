@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUTPUT="${1:-$ROOT/dist/Aero-OS-Ultra-Lite-x86_64.iso}"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'sudo rm -rf "$WORK"' EXIT
 
 TINYCORE_URL="http://www.tinycorelinux.net/17.x/x86_64/release/CorePure64-current.iso"
 TINYCORE_ISO="$WORK/CorePure64-current.iso"
