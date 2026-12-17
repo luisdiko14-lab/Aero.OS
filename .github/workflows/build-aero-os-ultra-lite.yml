@@ -39,11 +39,8 @@ jobs:
         run: |
           set -euo pipefail
           TINYCORE_ISO="$(cat "$RUNNER_TEMP/aero-ultra-iso")"
-          ISO_ROOT="$RUNNER_TEMP/aero-ultra-iso-root"
-          mkdir -p "$ISO_ROOT/boot/grub" dist
-          xorriso -osirrox on -indev "$TINYCORE_ISO" -extract / "$ISO_ROOT"
-          cp ultra-lite/boot/grub/grub.cfg "$ISO_ROOT/boot/grub/grub.cfg"
-          grub-mkrescue -o dist/Aero-OS-Ultra-Lite-x86_64.iso "$ISO_ROOT"
+          mkdir -p dist
+          cp "$TINYCORE_ISO" dist/Aero-OS-Ultra-Lite-x86_64.iso
           file dist/Aero-OS-Ultra-Lite-x86_64.iso | grep -qi 'ISO 9660'
           xorriso -indev dist/Aero-OS-Ultra-Lite-x86_64.iso -report_el_torito plain | tee dist/boot-catalog.txt
           grep -Eiq '0x00|BIOS' dist/boot-catalog.txt

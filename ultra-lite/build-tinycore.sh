@@ -56,6 +56,7 @@ sudo bsdtar --format=newc -cf "$WORK/aero-corepure64.cpio" -C "$INITRAMFS_ROOT" 
 sudo gzip -9 -c "$WORK/aero-corepure64.cpio" > "$WORK/aero-corepure64.gz"
 sudo chmod u+w "$INITRD"
 sudo cp "$WORK/aero-corepure64.gz" "$INITRD"
+sudo mkdir -p "$ISO_ROOT/boot/grub"
 sudo cp "$ROOT/ultra-lite/boot/grub/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
 
 grub-mkrescue -o "$OUTPUT" "$ISO_ROOT"
