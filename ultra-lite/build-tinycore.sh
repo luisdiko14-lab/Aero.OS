@@ -6,13 +6,19 @@ OUTPUT="${1:-$ROOT/dist/Aero-OS-Ultra-Lite-x86_64.iso}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-TINYCORE_URL="https://tinycorelinux.net/16.x/x86_64/release/CorePure64-16.1.iso"
-TINYCORE_ISO="$WORK/CorePure64-16.1.iso"
+TINYCORE_URL="http://www.tinycorelinux.net/17.x/x86_64/release/CorePure64-current.iso"
+TINYCORE_ISO="$WORK/CorePure64-current.iso"
 ISO_ROOT="$WORK/iso-root"
 INITRAMFS_ROOT="$WORK/initramfs-root"
 
 mkdir -p "$ISO_ROOT" "$INITRAMFS_ROOT" "$(dirname "$OUTPUT")"
-wget -q --show-progress "$TINYCORE_URL" -O "$TINYCORE_ISO"
+echo "Downloading CorePure64 from $TINYCORE_URL"
+if ! wget --tries=5 --timeout=30 --progress=dot:giga "$TINYCORE_URL" -O "$TINYCORE_ISO"; then
+  echo "wget failed; retrying TinyCore ISO with curl" >&2
+  curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+    "$TINYCORE_URL" -o "$TINYCORE_ISO"
+fi
+test -s "$TINYCORE_ISO"
 xorriso -osirrox on -indev "$TINYCORE_ISO" -extract / "$ISO_ROOT"
 
 for initrd in \

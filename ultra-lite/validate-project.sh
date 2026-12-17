@@ -18,7 +18,7 @@ sh -n ultra-lite/rootfs-overlay/usr/sbin/aero-session ultra-lite/rootfs-overlay/
 bash -n ultra-lite/build-tinycore.sh ultra-lite/validate-project.sh super-lite/qemu-smoke-test.sh
 ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-aero-os-ultra-lite.yml")'
 grep -q 'CorePure64' ultra-lite/build-tinycore.sh
-grep -q 'tinycorelinux.net' ultra-lite/build-tinycore.sh
+grep -q 'tinycorelinux.net/17.x/x86_64/release/CorePure64-current.iso' ultra-lite/build-tinycore.sh
 grep -q 'Aero OS Ultra Lite' ultra-lite/boot/grub/grub.cfg
 grep -q 'vmlinuz64' ultra-lite/build-tinycore.sh
 grep -q 'corepure64.gz' ultra-lite/build-tinycore.sh
