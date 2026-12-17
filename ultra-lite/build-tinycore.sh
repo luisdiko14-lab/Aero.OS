@@ -20,6 +20,7 @@ if ! wget --tries=5 --timeout=30 --progress=dot:giga "$TINYCORE_URL" -O "$TINYCO
 fi
 test -s "$TINYCORE_ISO"
 xorriso -osirrox on -indev "$TINYCORE_ISO" -extract / "$ISO_ROOT"
+chmod -R u+w "$ISO_ROOT"
 
 for initrd in \
   "$ISO_ROOT/boot/corepure64.gz" \
@@ -49,6 +50,7 @@ cd "$INITRAMFS_ROOT"
 zcat "$INITRD" | cpio -idm --quiet
 cp -a "$ROOT/ultra-lite/rootfs-overlay/." "$INITRAMFS_ROOT/"
 find . -print0 | cpio --null -o --format=newc --quiet | gzip -9 > "$WORK/aero-corepure64.gz"
+chmod u+w "$INITRD"
 cp "$WORK/aero-corepure64.gz" "$INITRD"
 cp "$ROOT/ultra-lite/boot/grub/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
 
