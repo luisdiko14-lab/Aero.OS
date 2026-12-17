@@ -18,11 +18,19 @@ run_test() {
 }
 run_test BIOS
 
-OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
+OVMF_CODE=""
+for candidate in \
+  /usr/share/OVMF/OVMF_CODE_4M.fd \
+  /usr/share/OVMF/OVMF_CODE.fd \
+  /usr/share/OVMF/OVMF_CODE_4M.ms.fd \
+  /usr/share/OVMF/OVMF_CODE.ms.fd; do
+  if test -r "$candidate"; then
+    OVMF_CODE="$candidate"
+    break
+  fi
+done
 if test -z "$OVMF_CODE"; then
-  for candidate in /usr/share/OVMF/OVMF_CODE.fd /usr/share/OVMF/OVMF_CODE_4M.fd; do
-    if test -r "$candidate"; then OVMF_CODE="$candidate"; break; fi
-  done
+  OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' ! -name '*secboot*' ! -name '*vars*' -print -quit)"
 fi
 if test -n "$OVMF_CODE"; then
   if test -r "$OVMF_CODE"; then
