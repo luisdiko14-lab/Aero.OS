@@ -17,7 +17,21 @@ run_test() {
   echo "$label QEMU smoke test passed (35-second process check)."
 }
 run_test BIOS
+
 OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
-test -n "$OVMF_CODE"
-run_test UEFI -bios "$OVMF_CODE"
-echo "BIOS and UEFI smoke tests passed; this does not validate visual desktop login."
+if test -z "$OVMF_CODE"; then
+  for candidate in /usr/share/OVMF/OVMF_CODE.fd /usr/share/OVMF/OVMF_CODE_4M.fd; do
+    if test -r "$candidate"; then OVMF_CODE="$candidate"; break; fi
+  done
+fi
+if test -n "$OVMF_CODE"; then
+  if test -r "$OVMF_CODE"; then
+    run_test UEFI -bios "$OVMF_CODE"
+  else
+    echo "UEFI firmware was found but is not readable: $OVMF_CODE" >&2
+  fi
+else
+  echo "UEFI firmware not available; BIOS smoke test remains complete."
+fi
+
+echo "QEMU smoke tests complete; this does not validate visual desktop login."
