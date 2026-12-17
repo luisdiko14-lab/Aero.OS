@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+export DISPLAY=:0
+Xorg :0 vt1 -nolisten tcp -ac >/tmp/aero-xorg.log 2>&1 &
+xorg_pid=$!
+tries=0
+while [ ! -S /tmp/.X11-unix/X0 ]; do
+  if ! kill -0 "$xorg_pid" 2>/dev/null; then
+    cat /tmp/aero-xorg.log >&2 || true
+    wait "$xorg_pid" || true
+    exit 1
+  fi
+  if [ "$tries" -ge 30 ]; then
+    cat /tmp/aero-xorg.log >&2 || true
+    kill "$xorg_pid" 2>/dev/null || true
+    wait "$xorg_pid" 2>/dev/null || true
+    exit 1
+  fi
+  tries=$((tries + 1))
+  sleep 1
+done
+openbox-session >/tmp/aero-openbox.log 2>&1 &
+openbox_pid=$!
+if /usr/bin/aero-shell; then
+  status=0
+else
+  status=$?
+fi
+kill "$openbox_pid" "$xorg_pid" 2>/dev/null || true
+wait "$openbox_pid" 2>/dev/null || true
+wait "$xorg_pid" 2>/dev/null || true
+exit "$status"

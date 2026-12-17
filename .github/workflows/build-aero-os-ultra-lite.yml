@@ -1,0 +1,78 @@
+name: Build Aero OS Ultra Lite
+on:
+  workflow_dispatch:
+  push:
+    branches: [alpine-super-lite]
+    paths:
+      - ".github/workflows/build-aero-os-ultra-lite.yml"
+      - "ultra-lite/**"
+      - "src/aero-shell/**"
+      - "super-lite/qemu-smoke-test.sh"
+permissions:
+  contents: write
+concurrency:
+  group: aero-os-ultra-lite-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: alpine-super-lite
+      - name: Install TinyCore remaster dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            cpio curl file libarchive-tools mtools wget xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
+            qemu-system-x86 ovmf
+      - name: Validate Ultra Lite source
+        run: bash ultra-lite/validate-project.sh
+      - name: Build Aero overlay on CorePure64 TinyCore
+        run: |
+          set -euo pipefail
+          bash ultra-lite/build-tinycore.sh "$RUNNER_TEMP/aero-ultra-tinycore.iso"
+          printf '%s\n' "$RUNNER_TEMP/aero-ultra-tinycore.iso" > "$RUNNER_TEMP/aero-ultra-iso"
+      - name: Assemble BIOS and UEFI ISO
+        run: |
+          set -euo pipefail
+          TINYCORE_ISO="$(cat "$RUNNER_TEMP/aero-ultra-iso")"
+          mkdir -p dist
+          cp "$TINYCORE_ISO" dist/Aero-OS-Ultra-Lite-x86_64.iso
+          file dist/Aero-OS-Ultra-Lite-x86_64.iso | grep -qi 'ISO 9660'
+          xorriso -indev dist/Aero-OS-Ultra-Lite-x86_64.iso -report_el_torito plain | tee dist/boot-catalog.txt
+          grep -Eiq '0x00|BIOS' dist/boot-catalog.txt
+          grep -Eiq '0xef|EFI' dist/boot-catalog.txt
+          sha256sum dist/Aero-OS-Ultra-Lite-x86_64.iso > dist/SHA256SUMS
+          {
+            echo "Product: Aero OS Ultra Lite"
+            echo "Base: TinyCore Linux x86_64 (CorePure64)"
+            echo "Architecture: x86_64"
+            echo "Firmware: BIOS + UEFI"
+            echo "Commit: $GITHUB_SHA"
+            echo "Built: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          } > dist/build-info.txt
+      - name: QEMU BIOS and UEFI smoke tests
+        run: bash super-lite/qemu-smoke-test.sh dist/Aero-OS-Ultra-Lite-x86_64.iso
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aero-OS-Ultra-Lite-x86_64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Publish Ultra Lite prerelease
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aero-os-ultra-lite-build-${{ github.run_number }}
+          name: Aero OS Ultra Lite build ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: |
+            dist/Aero-OS-Ultra-Lite-x86_64.iso
+            dist/SHA256SUMS
+            dist/build-info.txt

@@ -51,7 +51,7 @@ jobs:
             test -s /tmp/aero-build/aero-shell
             echo "Aero shell binary exists and is non-empty."
 
-            # mkimage --usermode must run unprivileged. Use Alpine's
+            # Run mkimage unprivileged. Use Alpine
             # built-in nobody account; do not call adduser (syntax differs
             # across distributions and can accidentally run on the host).
             echo "TRACE: preparing mkimage directories"
@@ -70,13 +70,14 @@ jobs:
             test -s /work/dist/mkimg.aero-super-lite.sh
             test -s /work/dist/aero-super-lite.apkovl.sh
             test -s /work/super-lite/packages.txt
-            cp /work/dist/mkimg.aero-super-lite.sh /tmp/mkimage-home/
-            cp /work/dist/aero-super-lite.apkovl.sh /tmp/mkimage-home/
+            mkdir -p /tmp/mkimage-home/.mkimage
+            cp /work/dist/mkimg.aero-super-lite.sh /tmp/mkimage-home/.mkimage/
+            install -m 0755 /work/dist/aero-super-lite.apkovl.sh /tmp/mkimage-home/.mkimage/
             cp /work/super-lite/packages.txt /tmp/mkimage-home/packages.txt
             # The overlay refuses to produce an image unless the compiled
             # Aero desktop binary is explicitly supplied. Keep it readable
             # to the unprivileged mkimage builder and pass its path through
-            # su's environment (su otherwise drops caller environment).
+            # the environment passed to su (su otherwise drops caller environment).
             install -D -m 0755 /tmp/aero-build/aero-shell /tmp/mkimage-home/aero-shell
             # The aports checkout is read-only input; recursively chowning its 24k+ files is
             # unnecessary and can stall/fail the runner. Only give the builder ownership
@@ -85,8 +86,15 @@ jobs:
             chown -R nobody:nobody /tmp/aero-dist /tmp/mkimage-home
             echo "TRACE: setting aports read permissions"
             chmod -R a+rX /tmp/aports
+            # mkimage signs the package index, so the builder needs a key.
+            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home abuild-keygen -a -n"
+            PUBKEY="$(find /tmp/mkimage-home/.config/abuild /tmp/mkimage-home/.abuild -type f -name '*.rsa.pub' -print -quit 2>/dev/null)"
+            test -n "$PUBKEY"
+            install -D -m 0644 "$PUBKEY" "/etc/apk/keys/$(basename "$PUBKEY")"
+            # Fail here if mkimage fails, not after tee.
+            set -o pipefail
             echo "TRACE: permissions complete; starting Alpine mkimage as nobody"
-            su nobody -s /bin/sh -c "HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell AERO_PACKAGES_FILE=/tmp/mkimage-home/packages.txt /tmp/aports/scripts/mkimage.sh --usermode --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero-super-lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\"" 2>&1 | tee /tmp/aero-mkimage.log
+            su nobody -s /bin/sh -c "cd /tmp/mkimage-home/.mkimage && HOME=/tmp/mkimage-home AERO_SHELL_BINARY=/tmp/mkimage-home/aero-shell AERO_PACKAGES_FILE=/tmp/mkimage-home/packages.txt /tmp/aports/scripts/mkimage.sh --hostkeys --tag \"$ALPINE_VERSION\" --outdir /tmp/aero-dist --arch x86_64 --profile aero_super_lite --repository \"$REPO_BASE/main\" --repository \"$REPO_BASE/community\"" 2>&1 | tee /tmp/aero-mkimage.log
             echo "Alpine mkimage finished; output directory:"
             ls -lah /tmp/aero-dist
             ISO="$(find /tmp/aero-dist -maxdepth 1 -type f -name "*.iso" -print -quit)"

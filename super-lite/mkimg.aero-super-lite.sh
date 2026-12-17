@@ -9,5 +9,7 @@ profile_aero_super_lite() {
   output_format="iso"
   modloop_sign=no
   apkovl="aero-super-lite.apkovl.sh"
-  apks="$apks $(tr '\n' ' ' < "${AERO_PACKAGES_FILE:-/work/super-lite/packages.txt}")"
+  apks="$(printf '%s\n' "$apks" | sed 's/network-extras//g')"
+  aero_packages="$(awk 'NF && $1 !~ /^#/ { printf "%s ", $1 }' "${AERO_PACKAGES_FILE:-/work/super-lite/packages.txt}")"
+  apks="$apks $aero_packages"
 }

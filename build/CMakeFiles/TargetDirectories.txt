@@ -1,0 +1,2 @@
+/workspaces/Aero.OS/build/CMakeFiles/edit_cache.dir
+/workspaces/Aero.OS/build/CMakeFiles/rebuild_cache.dir
