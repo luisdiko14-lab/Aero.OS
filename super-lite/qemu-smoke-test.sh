@@ -17,7 +17,9 @@ run_test() {
   echo "$label QEMU smoke test passed (35-second process check)."
 }
 run_test BIOS
-OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' -print -quit)"
-test -n "$OVMF_CODE"
-run_test UEFI -bios "$OVMF_CODE"
+# Split 4M firmware must be attached as pflash; -bios cannot load it.
+OVMF_VARS="$(mktemp)"
+cp /usr/share/OVMF/OVMF_VARS_4M.fd "$OVMF_VARS"
+run_test UEFI -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "if=pflash,format=raw,file=$OVMF_VARS"
+rm -f "$OVMF_VARS"
 echo "BIOS and UEFI smoke tests passed; this does not validate visual desktop login."
