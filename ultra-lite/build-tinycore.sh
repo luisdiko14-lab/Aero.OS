@@ -47,8 +47,10 @@ if [[ -z "${INITRD:-}" || -z "${KERNEL:-}" ]]; then
 fi
 
 cd "$INITRAMFS_ROOT"
-# bsdtar drops owner IDs and privileged file modes, avoiding setuid/mknod failures in CI.
-bsdtar --no-same-owner --no-same-permissions -xf "$INITRD" -C "$INITRAMFS_ROOT"
+# Device nodes are runtime-created by devtmpfs. Exclude them from host-side extraction.
+bsdtar --no-same-owner --no-same-permissions --exclude='dev/*' --exclude='dev' \
+  -xf "$INITRD" -C "$INITRAMFS_ROOT"
+mkdir -p "$INITRAMFS_ROOT/dev"
 cp -a "$ROOT/ultra-lite/rootfs-overlay/." "$INITRAMFS_ROOT/"
 find . -print0 | cpio --null -o --format=newc --quiet | gzip -9 > "$WORK/aero-corepure64.gz"
 chmod u+w "$INITRD"
