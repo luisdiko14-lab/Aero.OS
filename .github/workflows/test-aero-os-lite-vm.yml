@@ -80,7 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso novnc websockify curl openssh-client
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y qemu-system-x86 ovmf xorriso novnc websockify curl
 
       - name: Download supplied ISO
         env:
@@ -139,37 +139,40 @@ jobs:
           "${QEMU[@]}" &
           QEMU_PID=$!
 
-          # Expose QEMU's VNC display through noVNC and a tunnl.gg tunnel.
+          # Expose QEMU's VNC display through noVNC and a Cloudflare Quick Tunnel.
           NOVNC_ROOT=/usr/share/novnc
           test -d "$NOVNC_ROOT"
           websockify --web="$NOVNC_ROOT" 6080 127.0.0.1:5901 > websockify.log 2>&1 &
           WEBSOCKIFY_PID=$!
 
-          ssh -n -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 \
-            -o ExitOnForwardFailure=yes -R 80:127.0.0.1:6080 proxy.tunnl.gg output=json > tunnl.log 2>&1 &
-          TUNNEL_PID=$!
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            --output cloudflared
+          chmod +x cloudflared
+          ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:6080 > cloudflared.log 2>&1 &
+          CLOUDFLARED_PID=$!
 
           cleanup() {
-            kill "$TUNNEL_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
-            wait "$TUNNEL_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
+            kill "$CLOUDFLARED_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
+            wait "$CLOUDFLARED_PID" "$WEBSOCKIFY_PID" "$QEMU_PID" 2>/dev/null || true
           }
           trap cleanup EXIT
 
-          echo "Waiting for the tunnl.gg tunnel URL..."
+          echo "Waiting for the Cloudflare Quick Tunnel URL..."
           TUNNEL_URL=""
           for attempt in $(seq 1 150); do
-            TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.tunnl\.gg' tunnl.log | head -n 1 || true)"
+            TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1 || true)"
             if [[ -n "$TUNNEL_URL" ]]; then break; fi
-            if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
-              cat tunnl.log
-              echo "tunnl.gg tunnel exited before becoming ready."
+            if ! kill -0 "$CLOUDFLARED_PID" 2>/dev/null; then
+              cat cloudflared.log
+              echo "Cloudflare tunnel exited before becoming ready."
               exit 1
             fi
             sleep 2
           done
           if [[ -z "$TUNNEL_URL" ]]; then
-            cat tunnl.log
-            echo "tunnl.gg tunnel did not provide a public URL."
+            cat cloudflared.log
+            echo "Cloudflare tunnel did not provide a public URL."
             exit 1
           fi
           echo ""
@@ -193,9 +196,9 @@ jobs:
               echo "QEMU reported a boot or media error."
               exit 1
             fi
-            if ! kill -0 "$TUNNEL_PID" 2>/dev/null || ! kill -0 "$WEBSOCKIFY_PID" 2>/dev/null; then
-              echo "tunnl.gg tunnel or noVNC stopped unexpectedly."
-              cat tunnl.log websockify.log 2>/dev/null || true
+            if ! kill -0 "$CLOUDFLARED_PID" 2>/dev/null || ! kill -0 "$WEBSOCKIFY_PID" 2>/dev/null; then
+              echo "Cloudflare tunnel or noVNC stopped unexpectedly."
+              cat cloudflared.log websockify.log 2>/dev/null || true
               exit 1
             fi
             if (( ELAPSED % 60 == 0 )); then
@@ -216,7 +219,7 @@ jobs:
             dist/SHA256SUMS
             boot-catalog.txt
             qemu-serial.log
-            tunnl.log
+            cloudflared.log
             websockify.log
           if-no-files-found: warn
           retention-days: 14
